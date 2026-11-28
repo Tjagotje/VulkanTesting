@@ -44,6 +44,7 @@ function(add_slang_shader_target TARGET)
                 -fvk-use-entrypoint-name
                 -entry vertMain
                 -entry fragMain
+                -entry shadowMain
                 -o "${SHADER_OUTPUT}"
 
         DEPENDS ${SHADER_SOURCES}

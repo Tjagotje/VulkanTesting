@@ -47,6 +47,9 @@ private:
     void recordCommandBuffer(
         uint32_t                imageIndex
     );
+    void recordShadowCommandBuffer(
+        uint32_t                imageIndex
+    );
     void transition_image_layout(
         const vk::Image         *image,
         vk::ImageLayout         old_layout,
@@ -136,6 +139,7 @@ private:
     ht::Image shadowImage;
     vk::raii::Sampler shadowSampler = nullptr;
     vk::raii::Pipeline shadowPipeline = nullptr;
+    vk::raii::PipelineLayout shadowPipelineLayout = nullptr;
 
     vk::SampleCountFlagBits msaaSamples = vk::SampleCountFlagBits::e4;
 

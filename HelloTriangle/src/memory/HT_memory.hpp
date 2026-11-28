@@ -108,6 +108,9 @@ public:
     vk::Image      handle()  const { return mImg; } 
     vk::ImageView  view()   { return mImgView; }
     void*          mapped()  const { return mMapped; }
+    vk::Extent2D   extent2D() const {
+        return {mExtent.width, mExtent.height};
+    };
 
     void copyMemoryStaged(
         const void *data,

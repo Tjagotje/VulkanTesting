@@ -89,6 +89,8 @@ void HelloTriangle::drawFrame() {
         *presentCompleteSemaphores[frameIndex],
         nullptr
     );
+    recordShadowCommandBuffer(imageIndex);
+
     recordCommandBuffer(imageIndex);
 
     updateUniformBuffer(frameIndex);

@@ -134,11 +134,7 @@ void HelloTriangle::createGraphicsPipeline() {
     };
     pipelineLayout = vk::raii::PipelineLayout(device, pipelineLayoutInfo);
 
-    vk::PipelineRenderingCreateInfo pipelineRenderingCreateInfo{
-        .colorAttachmentCount = 1,
-        .pColorAttachmentFormats = &swapChainSurfaceFormat.format
-    };
-
+    
     vk::PipelineDepthStencilStateCreateInfo depthStencil{
         .depthTestEnable       = vk::True,
         .depthWriteEnable      = vk::True,
@@ -171,7 +167,125 @@ void HelloTriangle::createGraphicsPipeline() {
     graphicsPipeline = vk::raii::Pipeline(device, nullptr, pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
 }
 
-void HelloTriangle::createShadowPipeline() {}
+void HelloTriangle::createShadowPipeline() {
+    auto code = readFile("shaders/slang.spv");
+    vk::ShaderModuleCreateInfo createInfo{
+            .codeSize = code.size() * sizeof(char),
+            .pCode = reinterpret_cast<const uint32_t*>(code.data())
+    };
+    vk::raii::ShaderModule shaderModule{ device, createInfo };
+
+    vk::PipelineShaderStageCreateInfo shadowShaderStageInfo{
+        .stage = vk::ShaderStageFlagBits::eVertex,
+        .module = shaderModule,
+        .pName = "shadowMain"
+    };
+
+    vk::PipelineShaderStageCreateInfo shaderStages[] = {
+        shadowShaderStageInfo
+    };
+
+    vk::Viewport shadowViewport{
+        .x        = 0.0f,
+        .y        = 0.0f,
+        .width    = static_cast<float>(SHADOW_SIZE),
+        .height   = static_cast<float>(SHADOW_SIZE),
+        .minDepth = 0.0f,
+        .maxDepth = 1.0f
+    };
+
+    vk::Rect2D shadowScissor{
+        .offset = {0, 0},
+        .extent = {SHADOW_SIZE, SHADOW_SIZE}
+    };
+
+    vk::PipelineViewportStateCreateInfo viewportState{
+        .viewportCount = 1,
+        .pViewports = &shadowViewport,
+        .scissorCount = 1,
+        .pScissors = &shadowScissor
+    };
+
+    // default rasterization
+    vk::PipelineRasterizationStateCreateInfo rasterizer{
+        .depthClampEnable        = vk::False,
+        .rasterizerDiscardEnable = vk::False,
+        .polygonMode             = vk::PolygonMode::eFill,
+        .cullMode                = vk::CullModeFlagBits::eBack,
+        .frontFace               = vk::FrontFace::eCounterClockwise,
+        .depthBiasEnable         = vk::True,
+        .lineWidth               = 1.0f
+    };
+
+
+    // Input vertices
+    auto bindingDescription = Vertex::getBindingDescription();
+    auto attributeDescriptions = Vertex::getAttributeDescriptions();
+    vk::PipelineVertexInputStateCreateInfo vertexInputInfo{
+        .vertexBindingDescriptionCount = 1,
+        .pVertexBindingDescriptions = &bindingDescription,
+        .vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size()),
+        .pVertexAttributeDescriptions = attributeDescriptions.data()
+    };
+
+    // assemble topology as triangle list
+    vk::PipelineInputAssemblyStateCreateInfo inputAssembly{
+        .topology = vk::PrimitiveTopology::eTriangleList
+    };
+
+    // pushconstants
+    vk::PushConstantRange pushRange{
+        .stageFlags = vk::ShaderStageFlagBits::eVertex,
+        .offset     = 0,
+        .size       = sizeof(PushData)
+    };
+
+    vk::PipelineLayoutCreateInfo pipelineLayoutInfo{
+        .setLayoutCount = 1,
+        .pSetLayouts = &*descriptorSetLayout,
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = &pushRange
+    };
+    shadowPipelineLayout = vk::raii::PipelineLayout(
+        device, pipelineLayoutInfo);
+
+    vk::PipelineDepthStencilStateCreateInfo depthStencil{
+        .depthTestEnable       = vk::True,
+        .depthWriteEnable      = vk::True,
+        .depthCompareOp        = vk::CompareOp::eLess,
+        .depthBoundsTestEnable = vk::False,
+        .stencilTestEnable     = vk::False};
+
+
+    vk::PipelineMultisampleStateCreateInfo multisampling{
+        .rasterizationSamples = vk::SampleCountFlagBits::e1,
+        .sampleShadingEnable = vk::False,
+        // .minSampleShading = 0.95f
+    };
+
+    vk::StructureChain<vk::GraphicsPipelineCreateInfo, vk::PipelineRenderingCreateInfo> pipelineCreateInfoChain = {
+    {
+        .stageCount          = 1,
+        .pStages             = shaderStages,
+        .pVertexInputState   = &vertexInputInfo,
+        .pInputAssemblyState = &inputAssembly,
+        .pViewportState      = &viewportState,
+        .pRasterizationState = &rasterizer,
+        .pMultisampleState   = &multisampling,
+        .pDepthStencilState  = &depthStencil,
+        .layout              = pipelineLayout,
+        .renderPass          = nullptr
+    },
+    {
+        .colorAttachmentCount = 0,
+        .depthAttachmentFormat = vk::Format::eD32Sfloat,
+    }
+    };
+
+    shadowPipeline = vk::raii::Pipeline(device, nullptr, pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
+};
+
+
 
 void HelloTriangle::createCommandPool() {
     vk::CommandPoolCreateInfo poolInfo{
@@ -190,6 +304,84 @@ void HelloTriangle::createCommandBuffer() {
     };
 
     commandBuffers = vk::raii::CommandBuffers(device, allocInfo);
+}
+
+void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
+    auto &commandBuffer = commandBuffers[frameIndex];
+    commandBuffer.begin({});
+
+    shadowImage.transition_layout(
+        commandBuffer,
+        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eGeneral,
+        vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        vk::ImageAspectFlagBits::eDepth
+    );
+
+    vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(10.0f, 0);
+
+    vk::RenderingAttachmentInfo depthAttachmentInfo = {
+        .imageView   = shadowImage.view(),
+        .imageLayout = vk::ImageLayout::eGeneral,
+        .loadOp      = vk::AttachmentLoadOp::eClear,
+        .storeOp     = vk::AttachmentStoreOp::eDontCare,
+        .clearValue  = clearDepth
+    };
+
+    vk::RenderingInfo renderingInfo = {
+        .renderArea           = {.offset = {0, 0}, .extent = shadowImage.extent2D()},
+        .layerCount           = 1,
+        .pDepthAttachment     = &depthAttachmentInfo
+    };
+
+    commandBuffer.beginRendering(renderingInfo);
+
+    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *shadowPipeline);
+ 
+    commandBuffer.bindVertexBuffers(0, vertexBuffer.handle(), {0});
+    commandBuffer.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint16);
+
+    glm::mat4 shadowView = glm::lookAt(glm::vec3(5.0f, 5.0f, 5.0f), glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    glm::mat4 proj = glm::perspective(
+        glm::radians(45.0f),
+        static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
+        0.1f, 100.0f);
+
+    PushData pc{ .lightVP = proj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
+
+    commandBuffer.pushConstants<PushData>(
+        *pipelineLayout,
+        vk::ShaderStageFlagBits::eVertex,
+        0,
+        pc
+    );
+
+       commandBuffer.drawIndexed(
+        static_cast<uint32_t>(indices.size()),
+        INSTANCE_COUNT,
+        0,
+        0,
+        0
+    );
+
+    commandBuffer.endRendering();
+
+    shadowImage.transition_layout(
+        commandBuffer,
+        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eGeneral,
+        vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        vk::ImageAspectFlagBits::eDepth
+    );
+
+    commandBuffer.end();
+
 }
 
 void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
@@ -276,12 +468,13 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     commandBuffer.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint16);
 
     glm::mat4 view = glm::lookAt(eye_pos, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    glm::mat4 shadowView = glm::lookAt(glm::vec3(5.0f, 5.0f, 5.0f), glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
     glm::mat4 proj = glm::perspective(
         glm::radians(45.0f),
         static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
         0.1f, 100.0f);
 
-    PushData pc{ .viewproj = proj * view, .instances = uniformBufferAddresses[frameIndex] };
+    PushData pc{ .viewproj = proj * view, .lightVP = proj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
 
     commandBuffer.pushConstants<PushData>(
         *pipelineLayout,
@@ -297,19 +490,38 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     };
 
     vk::WriteDescriptorSet write{
-        .dstBinding       = 1,
+        .dstBinding       = 0,
         .dstArrayElement  = 0,
         .descriptorCount  = 1,
         .descriptorType   = vk::DescriptorType::eCombinedImageSampler,
         .pImageInfo       = &imageInfo
     };
-
-
+  
     commandBuffer.pushDescriptorSet(
         vk::PipelineBindPoint::eGraphics,
         *pipelineLayout,
         0,
         write
+    );
+    vk::DescriptorImageInfo shadowInfo{
+        .sampler = *shadowSampler,
+        .imageView = shadowImage.view(),
+        .imageLayout = vk::ImageLayout::eGeneral,
+    };
+
+    vk::WriteDescriptorSet shadowWrite{
+        .dstBinding = 1,
+        .dstArrayElement = 0,
+        .descriptorCount = 1,
+        .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+        .pImageInfo = &shadowInfo
+    };
+
+    commandBuffer.pushDescriptorSet(
+        vk::PipelineBindPoint::eGraphics,
+        *pipelineLayout,
+        0,
+        shadowWrite
     );
 
 
@@ -458,7 +670,13 @@ void HelloTriangle::copyBuffer(vk::raii::Buffer &srcBuffer, vk::raii::Buffer &ds
 }
 
 void HelloTriangle::createDescriptorSetLayout() {
-    std::array<vk::DescriptorSetLayoutBinding, 1> bindings{{
+    std::array<vk::DescriptorSetLayoutBinding, 2> bindings{{
+        {
+            .binding = 0,
+            .descriptorType = vk::DescriptorType::eCombinedImageSampler,
+            .descriptorCount = 1,
+            .stageFlags = vk::ShaderStageFlagBits::eFragment
+        },
         {
             .binding = 1,
             .descriptorType = vk::DescriptorType::eCombinedImageSampler,
@@ -557,23 +775,4 @@ void HelloTriangle::transitionImageLayout(
     commandBuffer.pipelineBarrier(
         srcStage, dstStage, {}, {}, {}, barrier
     );
-}
-
-
-void HelloTriangle::copyBufferToImage(
-    vk::raii::CommandBuffer &commandBuffer,
-    const vk::raii::Buffer &buffer,
-    vk::raii::Image &image,
-    uint32_t width, uint32_t height
-){
-    vk::BufferImageCopy region{
-        .bufferOffset      = 0,
-        .bufferRowLength   = 0,
-        .bufferImageHeight = 0,
-        .imageSubresource  = {.aspectMask = vk::ImageAspectFlagBits::eColor, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1},
-        .imageOffset       = {0, 0, 0},
-        .imageExtent       = {width, height, 1}
-    };
-
-    commandBuffer.copyBufferToImage(buffer, image, vk::ImageLayout::eGeneral, region);
 }

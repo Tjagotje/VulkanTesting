@@ -448,19 +448,35 @@ void HelloTriangle::createShadowResources() {
 
     shadowImage = ht::Image(&allocator, device, imageInfo, viewInfo, {});
 
-    vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
+    vk::raii::CommandBuffer commandBuffer = beginSingleTimeCommands();
+
+    shadowImage.init_layout(
+        commandBuffer,        
+        vk::ImageLayout::eGeneral,
+        vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        vk::PipelineStageFlagBits2::eEarlyFragmentTests |
+            vk::PipelineStageFlagBits2::eLateFragmentTests,
+        vk::ImageAspectFlagBits::eDepth
+    );
+
+    endSingleTimeCommands(std::move(commandBuffer));
+
     vk::SamplerCreateInfo        samplerInfo{
         .magFilter        = vk::Filter::eLinear,
         .minFilter        = vk::Filter::eLinear,
         .mipmapMode       = vk::SamplerMipmapMode::eLinear,
-        .addressModeU     = vk::SamplerAddressMode::eRepeat,
-        .addressModeV     = vk::SamplerAddressMode::eRepeat,
-        .addressModeW     = vk::SamplerAddressMode::eRepeat,
+        .addressModeU     = vk::SamplerAddressMode::eClampToBorder,
+        .addressModeV     = vk::SamplerAddressMode::eClampToBorder,
+        .addressModeW     = vk::SamplerAddressMode::eClampToBorder,
         .mipLodBias       = 0.0f,
-        .anisotropyEnable = vk::True,
-        .maxAnisotropy    = properties.limits.maxSamplerAnisotropy,
+        .anisotropyEnable = vk::False,
+        .maxAnisotropy    = 1.0,
+        .compareEnable    = vk::True,
+        .compareOp        = vk::CompareOp::eLess,
         .minLod           = 0.0f,
-        .maxLod           = 1.0f
+        .maxLod           = 1.0f,
+        .borderColor      = vk::BorderColor::eFloatOpaqueWhite,
+        .unnormalizedCoordinates = vk::False
     };
 
     shadowSampler = vk::raii::Sampler(device, samplerInfo);
