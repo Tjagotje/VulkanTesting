@@ -19,7 +19,7 @@ constexpr uint32_t WIDTH = 1200; // 1200
 constexpr uint32_t HEIGHT = 1000; // 1000
 constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
-constexpr uint32_t SHADOW_SIZE = 2048;
+constexpr uint32_t SHADOW_SIZE = 4096;
 
 class HelloTriangle {
 public:
@@ -196,7 +196,7 @@ private:
     };
 
     glm::vec3 eye_pos = glm::vec3(2.0f);
-    glm::vec3 light_pos = glm::vec3(5.0);
+    glm::vec3 light_pos = glm::vec3(8.0);
 
     glm::mat4 shadowProj;
     glm::mat4 viewProj;

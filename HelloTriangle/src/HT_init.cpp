@@ -461,7 +461,7 @@ void HelloTriangle::createShadowResources() {
 
     endSingleTimeCommands(std::move(commandBuffer));
 
-    vk::SamplerCreateInfo        samplerInfo{
+    vk::SamplerCreateInfo samplerInfo{
         .magFilter        = vk::Filter::eLinear,
         .minFilter        = vk::Filter::eLinear,
         .mipmapMode       = vk::SamplerMipmapMode::eLinear,
@@ -475,7 +475,7 @@ void HelloTriangle::createShadowResources() {
         .compareOp        = vk::CompareOp::eLess,
         .minLod           = 0.0f,
         .maxLod           = 1.0f,
-        .borderColor      = vk::BorderColor::eFloatOpaqueWhite,
+        .borderColor      = vk::BorderColor::eFloatOpaqueBlack,
         .unnormalizedCoordinates = vk::False
     };
 

@@ -31,5 +31,6 @@ struct InstanceData{
 struct PushData{
   glm::mat4 viewproj;
   glm::mat4 lightVP;
+  glm::vec4 lightWorldPos;
   vk::DeviceAddress instances;
 };

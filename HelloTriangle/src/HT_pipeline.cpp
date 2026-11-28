@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <glm/ext/matrix_clip_space.hpp>
+#include <glm/ext/vector_float4.hpp>
 #include <iostream>
 #include <fstream>
 #include <vulkan/vulkan_raii.hpp>
@@ -16,7 +17,8 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-const uint INSTANCE_COUNT = 100;
+const uint INSTANCE_COUNT_R = 4;
+const uint INSTANCE_COUNT = INSTANCE_COUNT_R * INSTANCE_COUNT_R * INSTANCE_COUNT_R;
 
 static std::vector<char> readFile(const std::string& filename) {
     std::ifstream file(filename, std::ios::ate | std::ios::binary);
@@ -348,7 +350,10 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
     commandBuffer.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint16);
 
     glm::mat4 shadowView = glm::lookAt(light_pos, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    PushData pc{ .lightVP = shadowProj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
+    PushData pc{ 
+        .lightVP = shadowProj * shadowView,
+        .instances = uniformBufferAddresses[frameIndex]
+    };
 
     commandBuffer.pushConstants<PushData>(
         *pipelineLayout,
@@ -465,7 +470,11 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     glm::mat4 view = glm::lookAt(eye_pos, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
     glm::mat4 shadowView = glm::lookAt(light_pos, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
 
-    PushData pc{ .viewproj = viewProj * view, .lightVP = shadowProj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
+    PushData pc{ 
+        .viewproj = viewProj * view, 
+        .lightVP = shadowProj * shadowView,
+        .lightWorldPos = glm::vec4(light_pos, 1.0),
+        .instances = uniformBufferAddresses[frameIndex] };
 
     commandBuffer.pushConstants<PushData>(
         *pipelineLayout,
@@ -712,22 +721,50 @@ void HelloTriangle::updateUniformBuffer(uint32_t currentImage)
     //float time       = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
 
 
+    // 6 instances + 5 gaps  
+    // total width = 6 * 1 + 5 * gap
+    // endspace is (6 * 1 + 5 * gap)/2.0
+
     std::vector<InstanceData> instances(INSTANCE_COUNT);
 
+    const float gap_distance = 0.75;
+    const float start_pos = -((INSTANCE_COUNT_R * (gap_distance + 1)) - gap_distance) / 2.0 + 0.5;
+
     for(int i = 0; i < INSTANCE_COUNT; ++i){
-        float float_i = (float) i;
-        float theta = 2 * glm::pi<float>() * float_i / ( (float) INSTANCE_COUNT);
+        
+        int instance_xy = i / INSTANCE_COUNT_R;
+        int instance_x = instance_xy / INSTANCE_COUNT_R;
+        int instance_y = instance_xy % INSTANCE_COUNT_R;
+        int instance_z = i % INSTANCE_COUNT_R;
 
         instances[i] = {
             glm::translate(
                 glm::mat4(1.0f),
                 glm::vec3(
-                    4.0f * glm::pow(glm::sin(theta), 3.0f),
-                    0.25f * ( 13.0f * glm::cos(theta) - 5.0f * glm::cos(2*theta) - 2.0f * glm::cos(3 * theta) - glm::cos(theta)),
-                    1.0f - 0.01f * float_i
+                    start_pos + instance_x * (gap_distance + 1.0),
+                    start_pos + instance_y * (gap_distance + 1.0),
+                    start_pos + instance_z * (gap_distance + 1.0)
                 )
             )
         };
+
+        // equally spaced 
+        // 10 cubes + 9 gaps
+        
+        //float float_i = (float) i;
+        //float theta = 2 * glm::pi<float>() * float_i / ( (float) INSTANCE_COUNT);
+        
+
+        //instances[i] = {
+        //    glm::translate(
+        //        glm::mat4(1.0f),
+        //        glm::vec3(
+        //            4.0f * glm::pow(glm::sin(theta), 3.0f),
+        //            0.25f * ( 13.0f * glm::cos(theta) - 5.0f * glm::cos(2*theta) - 2.0f * glm::cos(3 * theta) - glm::cos(theta)),
+        //            1.0f - 0.01f * float_i
+        //        )
+        //    )
+        // };
     }
 
     uniformBuffers[currentImage].copyMemory(

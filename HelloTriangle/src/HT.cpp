@@ -20,33 +20,40 @@ void HelloTriangle::run() {
 
 void HelloTriangle::mainLoop() {
 
-    constexpr float ANGLE = 0.003f;
+    constexpr float ANGLE = 1.5f;
 
     using clock = std::chrono::steady_clock;
     auto fpsLastTime = clock::now();
     auto frameLastTime = clock::now();
+    std::chrono::duration<float> elapsed;
     int frameCount = 0;
 
 
     while(!glfwWindowShouldClose(window)) {
+        bool move_light = true;
+
         glfwPollEvents();
 
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
-            rot -= ANGLE;
+            rot -= ANGLE * elapsed.count();
         }
         else if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
-            rot += ANGLE;
+            rot += ANGLE * elapsed.count();
         }
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
-            dist -= 0.003f;
+            dist -= 2.0 * ANGLE * elapsed.count();
         } else if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
-            dist += 0.003f;
+            dist += 2.0 * ANGLE * elapsed.count();
+        }
+
+        if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) {
+            move_light = false;
         }
 
         if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) {
-            height += 0.003f;
+            height += ANGLE * elapsed.count();
         } else if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) {
-            height -= 0.003f;
+            height -= ANGLE * elapsed.count();
         }
 
         eye_pos = dist * glm::vec3(glm::cos(rot) * 2.0f, glm::sin(rot) * 2.0f, height);
@@ -61,11 +68,12 @@ void HelloTriangle::mainLoop() {
         // FPS counter
         ++frameCount;
         auto now = clock::now();
-        std::chrono::duration<float> elapsed = now - frameLastTime;
+        elapsed = now - frameLastTime;
 
-        glm::mat4 light_rot = glm::rotate(glm::mat4(1.0f), 0.2f * elapsed.count(), glm::vec3(0, -1.0, 1.0));
-        light_pos = glm::vec3(light_rot * glm::vec4(light_pos, 1.0f));
-
+        if(move_light){
+            glm::mat4 light_rot = glm::rotate(glm::mat4(1.0f), 0.25f * elapsed.count(), glm::vec3(0, 0, 1.0));
+            light_pos = glm::vec3(light_rot * glm::vec4(light_pos, 1.0f));
+        }
         frameLastTime = now;
 
         std::chrono::duration<double> elapsedFPS = now - fpsLastTime;
@@ -104,14 +112,14 @@ void HelloTriangle::drawFrame() {
     );
 
     shadowProj = glm::perspective(
-        glm::radians(60.0f),
+        glm::radians(40.0f),
         static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
-        0.2f, 40.0f);
+        0.2f, 20.0f);
 
     viewProj = glm::perspective(
         glm::radians(45.0f),
         static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
-        0.1f, 20.0f);
+        0.1f, 40.0f);
 
     recordShadowCommandBuffer(imageIndex);
 
