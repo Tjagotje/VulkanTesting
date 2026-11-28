@@ -7,6 +7,10 @@
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
 #include "Vertex.hpp"
 #include "memory/HT_memory.hpp"
 
@@ -192,6 +196,11 @@ private:
     };
 
     glm::vec3 eye_pos = glm::vec3(2.0f);
+    glm::vec3 light_pos = glm::vec3(5.0);
+
+    glm::mat4 shadowProj;
+    glm::mat4 viewProj;
+
     float rot = 4.71238898f;
     float dist = 4.5f;
     float height = 2.0f;

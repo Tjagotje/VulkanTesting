@@ -211,9 +211,12 @@ void HelloTriangle::createShadowPipeline() {
         .depthClampEnable        = vk::False,
         .rasterizerDiscardEnable = vk::False,
         .polygonMode             = vk::PolygonMode::eFill,
-        .cullMode                = vk::CullModeFlagBits::eBack,
+        .cullMode                = vk::CullModeFlagBits::eNone,
         .frontFace               = vk::FrontFace::eCounterClockwise,
         .depthBiasEnable         = vk::True,
+        .depthBiasConstantFactor = 1.01f,
+        .depthBiasClamp          = 0.0f,
+        .depthBiasSlopeFactor    = 1.01f,
         .lineWidth               = 1.0f
     };
 
@@ -321,7 +324,7 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
         vk::ImageAspectFlagBits::eDepth
     );
 
-    vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(10.0f, 0);
+    vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
     vk::RenderingAttachmentInfo depthAttachmentInfo = {
         .imageView   = shadowImage.view(),
@@ -344,13 +347,8 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
     commandBuffer.bindVertexBuffers(0, vertexBuffer.handle(), {0});
     commandBuffer.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint16);
 
-    glm::mat4 shadowView = glm::lookAt(glm::vec3(5.0f, 5.0f, 5.0f), glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    glm::mat4 proj = glm::perspective(
-        glm::radians(45.0f),
-        static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
-        0.1f, 100.0f);
-
-    PushData pc{ .lightVP = proj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
+    glm::mat4 shadowView = glm::lookAt(light_pos, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    PushData pc{ .lightVP = shadowProj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
 
     commandBuffer.pushConstants<PushData>(
         *pipelineLayout,
@@ -380,13 +378,10 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
         vk::ImageAspectFlagBits::eDepth
     );
 
-    commandBuffer.end();
-
 }
 
 void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     auto &commandBuffer = commandBuffers[frameIndex];
-    commandBuffer.begin({});
 
     // Before starting rendering, transition the swapchain image to vk::ImageLayout::eColorAttachmentOptimal
     transition_image_layout(
@@ -424,7 +419,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
 
 
     vk::ClearValue  clearColor = vk::ClearColorValue(0.1f, 0.1f, 0.1f, 1.0f);
-    vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(10.0f, 0);
+    vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
     vk::RenderingAttachmentInfo attachmentInfo = {
         .imageView = colorImage.view(),
@@ -433,7 +428,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
         .resolveImageView = swapChainImageViews[imageIndex],
         .resolveImageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
-        .storeOp     = vk::AttachmentStoreOp::eDontCare,
+        .storeOp     = vk::AttachmentStoreOp::eStore,
         .clearValue  = clearColor
     };
 
@@ -468,13 +463,9 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     commandBuffer.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint16);
 
     glm::mat4 view = glm::lookAt(eye_pos, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    glm::mat4 shadowView = glm::lookAt(glm::vec3(5.0f, 5.0f, 5.0f), glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    glm::mat4 proj = glm::perspective(
-        glm::radians(45.0f),
-        static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
-        0.1f, 100.0f);
+    glm::mat4 shadowView = glm::lookAt(light_pos, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
 
-    PushData pc{ .viewproj = proj * view, .lightVP = proj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
+    PushData pc{ .viewproj = viewProj * view, .lightVP = shadowProj * shadowView, .instances = uniformBufferAddresses[frameIndex] };
 
     commandBuffer.pushConstants<PushData>(
         *pipelineLayout,
@@ -733,7 +724,7 @@ void HelloTriangle::updateUniformBuffer(uint32_t currentImage)
                 glm::vec3(
                     4.0f * glm::pow(glm::sin(theta), 3.0f),
                     0.25f * ( 13.0f * glm::cos(theta) - 5.0f * glm::cos(2*theta) - 2.0f * glm::cos(3 * theta) - glm::cos(theta)),
-                    1.0f - 0.001f * float_i
+                    1.0f - 0.01f * float_i
                 )
             )
         };

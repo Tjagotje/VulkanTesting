@@ -70,36 +70,22 @@ SSOutput shadowMain(VSInput input, uint instanceID: SV_InstanceID) {
 }
 
 [shader("fragment")]
-float4 fragMain(VSOutput vertIn) : SV_TARGET
+float4 fragMain(VSOutput vertIn) : SV_Target
 {
-    // Perspective divide: light clip space -> light NDC.
-    float3 proj = vertIn.lightPosition.xyz /
-                  vertIn.lightPosition.w;
+    float4 texColor = tex.Sample(vertIn.texCoord);   // uniform control flow
 
-    // NDC -> texture coordinates [0,1].
+    float3 proj = vertIn.lightPosition.xyz / vertIn.lightPosition.w;
     float2 uv = proj.xy * 0.5 + 0.5;
-
-    // Depth in Vulkan's NDC convention is already [0,1].
     float depth = proj.z;
 
-    // Outside the shadow map: no shadow.
-    if (uv.x < 0.0 || uv.x > 1.0 ||
-        uv.y < 0.0 || uv.y > 1.0 ||
-        depth < 0.0 || depth > 1.0)
+    float shadow = 0.0;
+    if (all(uv >= 0.0) && all(uv <= 1.0) && depth >= 0.0 && depth <= 1.0)
     {
-        return tex.Sample(vertIn.texCoord);
+        shadow = shadowSampler.SampleCmpLevelZero(uv, depth);
     }
 
-    float bias = 0.001;
+    float ambient = 0.05;
+    float light = lerp(ambient, 1.0, shadow);
 
-    float shadow = shadowSampler.SampleCmpLevelZero(
-        uv,
-        depth - bias
-    );
-
-    float4 texColor = tex.Sample(vertIn.texCoord);
-
-    // shadow = 1: lit
-    // shadow = 0: shadowed
-    return texColor * float4(shadow, shadow, shadow, 1.0);
+    return texColor * float4(light, light, light, 1.0);
 }

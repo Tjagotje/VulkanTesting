@@ -1,6 +1,7 @@
 #include "HT.hpp"
 
 #include <GLFW/glfw3.h>
+#include <glm/ext/matrix_transform.hpp>
 
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <glm/glm.hpp>
@@ -19,10 +20,11 @@ void HelloTriangle::run() {
 
 void HelloTriangle::mainLoop() {
 
-    constexpr float ANGLE = 0.03f;
+    constexpr float ANGLE = 0.003f;
 
     using clock = std::chrono::steady_clock;
     auto fpsLastTime = clock::now();
+    auto frameLastTime = clock::now();
     int frameCount = 0;
 
 
@@ -36,15 +38,15 @@ void HelloTriangle::mainLoop() {
             rot += ANGLE;
         }
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
-            dist -= 0.03f;
+            dist -= 0.003f;
         } else if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
-            dist += 0.03f;
+            dist += 0.003f;
         }
 
         if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) {
-            height += 0.03f;
+            height += 0.003f;
         } else if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) {
-            height -= 0.03f;
+            height -= 0.003f;
         }
 
         eye_pos = dist * glm::vec3(glm::cos(rot) * 2.0f, glm::sin(rot) * 2.0f, height);
@@ -59,9 +61,16 @@ void HelloTriangle::mainLoop() {
         // FPS counter
         ++frameCount;
         auto now = clock::now();
-        std::chrono::duration<double> elapsed = now - fpsLastTime;
-        if (elapsed.count() >= 1.0) {
-            double fps = frameCount / elapsed.count();
+        std::chrono::duration<float> elapsed = now - frameLastTime;
+
+        glm::mat4 light_rot = glm::rotate(glm::mat4(1.0f), 0.2f * elapsed.count(), glm::vec3(0, -1.0, 1.0));
+        light_pos = glm::vec3(light_rot * glm::vec4(light_pos, 1.0f));
+
+        frameLastTime = now;
+
+        std::chrono::duration<double> elapsedFPS = now - fpsLastTime;
+        if (elapsedFPS.count() >= 1.0) {
+            double fps = frameCount / elapsedFPS.count();
             std::printf("FPS: %.1f (%.2f ms/frame)\n", fps, 1000.0 / fps);
 
             std::string title = "Hello Triangle - " + std::to_string(static_cast<int>(fps + 0.5)) + " FPS";
@@ -69,6 +78,10 @@ void HelloTriangle::mainLoop() {
 
             frameCount = 0;
             fpsLastTime = now;
+
+            std::cout << "eye_pos = " << eye_pos.x << ", " << eye_pos.y << ", " << eye_pos.z << std::endl;
+            std::cout << "light_pos = " << light_pos.x << ", " << light_pos.y << ", " << light_pos.z << std::endl;
+
         }
     }
 
@@ -89,6 +102,17 @@ void HelloTriangle::drawFrame() {
         *presentCompleteSemaphores[frameIndex],
         nullptr
     );
+
+    shadowProj = glm::perspective(
+        glm::radians(60.0f),
+        static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
+        0.2f, 40.0f);
+
+    viewProj = glm::perspective(
+        glm::radians(45.0f),
+        static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
+        0.1f, 20.0f);
+
     recordShadowCommandBuffer(imageIndex);
 
     recordCommandBuffer(imageIndex);
