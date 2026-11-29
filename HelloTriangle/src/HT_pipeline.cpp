@@ -318,7 +318,7 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
     shadowImage.transition_layout(
         commandBuffer,
         vk::ImageLayout::eUndefined,
-        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eDepthAttachmentOptimal,
         vk::AccessFlagBits2::eNone,
         vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
         vk::PipelineStageFlagBits2::eFragmentShader,

@@ -11,7 +11,9 @@
 #include <stb_image.h>
 
 const std::vector<const char*> validationLayers = {
-    "VK_LAYER_KHRONOS_validation"
+    #ifndef NDEBUG
+        "VK_LAYER_KHRONOS_validation"
+    #endif
 };
 
 void HelloTriangle::initWindow() {
@@ -73,7 +75,7 @@ void HelloTriangle::createInstance() {
 
     vk::InstanceCreateInfo createInfo{
         .pApplicationInfo = &appInfo,
-        .enabledLayerCount = 0, //static_cast<uint32_t>(validationLayers.size()),
+        .enabledLayerCount = static_cast<uint32_t>(validationLayers.size()),
         .ppEnabledLayerNames = validationLayers.data(),
         .enabledExtensionCount = static_cast<uint32_t>(extensions.size()),
         .ppEnabledExtensionNames = extensions.data()
