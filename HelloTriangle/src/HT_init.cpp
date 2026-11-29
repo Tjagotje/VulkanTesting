@@ -73,7 +73,7 @@ void HelloTriangle::createInstance() {
 
     vk::InstanceCreateInfo createInfo{
         .pApplicationInfo = &appInfo,
-        .enabledLayerCount = static_cast<uint32_t>(validationLayers.size()),
+        .enabledLayerCount = 0, //static_cast<uint32_t>(validationLayers.size()),
         .ppEnabledLayerNames = validationLayers.data(),
         .enabledExtensionCount = static_cast<uint32_t>(extensions.size()),
         .ppEnabledExtensionNames = extensions.data()
@@ -365,7 +365,7 @@ void HelloTriangle::createTextureSampler() {
         .addressModeW     = vk::SamplerAddressMode::eRepeat,
         .mipLodBias       = 0.0f,
         .anisotropyEnable = vk::True,
-        .maxAnisotropy    = properties.limits.maxSamplerAnisotropy,
+        .maxAnisotropy    = 2.0f, //properties.limits.maxSamplerAnisotropy,
         .minLod           = 0.0f,
         .maxLod           = static_cast<float>(mipLevels - 1)
     };
@@ -452,7 +452,7 @@ void HelloTriangle::createShadowResources() {
 
     shadowImage.init_layout(
         commandBuffer,        
-        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eDepthAttachmentOptimal,
         vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
         vk::PipelineStageFlagBits2::eEarlyFragmentTests |
             vk::PipelineStageFlagBits2::eLateFragmentTests,

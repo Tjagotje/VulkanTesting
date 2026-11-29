@@ -19,7 +19,7 @@ constexpr uint32_t WIDTH = 1200; // 1200
 constexpr uint32_t HEIGHT = 1000; // 1000
 constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
-constexpr uint32_t SHADOW_SIZE = 4096;
+constexpr uint32_t SHADOW_SIZE = 2048;
 
 class HelloTriangle {
 public:

@@ -107,7 +107,7 @@ void HelloTriangle::createGraphicsPipeline() {
 
     // Color blending (alpha)
     vk::PipelineColorBlendAttachmentState colorBlendAttachment{
-        .blendEnable         = vk::True,
+        .blendEnable         = vk::False,
         .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
         .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
         .colorBlendOp        = vk::BlendOp::eAdd,
@@ -213,7 +213,7 @@ void HelloTriangle::createShadowPipeline() {
         .depthClampEnable        = vk::False,
         .rasterizerDiscardEnable = vk::False,
         .polygonMode             = vk::PolygonMode::eFill,
-        .cullMode                = vk::CullModeFlagBits::eNone,
+        .cullMode                = vk::CullModeFlagBits::eBack,
         .frontFace               = vk::FrontFace::eCounterClockwise,
         .depthBiasEnable         = vk::True,
         .depthBiasConstantFactor = 1.01f,
@@ -278,7 +278,7 @@ void HelloTriangle::createShadowPipeline() {
         .pRasterizationState = &rasterizer,
         .pMultisampleState   = &multisampling,
         .pDepthStencilState  = &depthStencil,
-        .layout              = pipelineLayout,
+        .layout              = shadowPipelineLayout,
         .renderPass          = nullptr
     },
     {
@@ -317,11 +317,11 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
 
     shadowImage.transition_layout(
         commandBuffer,
+        vk::ImageLayout::eUndefined,
         vk::ImageLayout::eGeneral,
-        vk::ImageLayout::eGeneral,
+        vk::AccessFlagBits2::eNone,
         vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
-        vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
-        vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        vk::PipelineStageFlagBits2::eFragmentShader,
         vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
         vk::ImageAspectFlagBits::eDepth
     );
@@ -330,9 +330,9 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
 
     vk::RenderingAttachmentInfo depthAttachmentInfo = {
         .imageView   = shadowImage.view(),
-        .imageLayout = vk::ImageLayout::eGeneral,
+        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
         .loadOp      = vk::AttachmentLoadOp::eClear,
-        .storeOp     = vk::AttachmentStoreOp::eDontCare,
+        .storeOp     = vk::AttachmentStoreOp::eStore,
         .clearValue  = clearDepth
     };
 
@@ -356,7 +356,7 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
     };
 
     commandBuffer.pushConstants<PushData>(
-        *pipelineLayout,
+        *shadowPipelineLayout,
         vk::ShaderStageFlagBits::eVertex,
         0,
         pc
@@ -374,12 +374,12 @@ void HelloTriangle::recordShadowCommandBuffer(uint32_t imageIndex) {
 
     shadowImage.transition_layout(
         commandBuffer,
-        vk::ImageLayout::eGeneral,
-        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eDepthAttachmentOptimal,
+        vk::ImageLayout::eDepthReadOnlyOptimal,
         vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
-        vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+        vk::AccessFlagBits2::eShaderSampledRead,
         vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
-        vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+        vk::PipelineStageFlagBits2::eFragmentShader,
         vk::ImageAspectFlagBits::eDepth
     );
 
@@ -433,7 +433,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
         .resolveImageView = swapChainImageViews[imageIndex],
         .resolveImageLayout = vk::ImageLayout::eGeneral,
         .loadOp      = vk::AttachmentLoadOp::eClear,
-        .storeOp     = vk::AttachmentStoreOp::eStore,
+        .storeOp     = vk::AttachmentStoreOp::eDontCare,
         .clearValue  = clearColor
     };
 
@@ -506,7 +506,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     vk::DescriptorImageInfo shadowInfo{
         .sampler = *shadowSampler,
         .imageView = shadowImage.view(),
-        .imageLayout = vk::ImageLayout::eGeneral,
+        .imageLayout = vk::ImageLayout::eDepthReadOnlyOptimal,
     };
 
     vk::WriteDescriptorSet shadowWrite{
@@ -630,11 +630,11 @@ void HelloTriangle::createVertexBuffer() {
     vertexBuffer = ht::Buffer(
         &allocator,
         bufferSize,
-        vk::BufferUsageFlagBits::eVertexBuffer,
-        {.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, .usage = VMA_MEMORY_USAGE_AUTO}
+        vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
+        {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE}
     );
 
-    vertexBuffer.copyMemory(vertices.data(), bufferSize);
+    vertexBuffer.copyMemoryStaged(vertices.data(), bufferSize, commandPool, device, queue);
 }
 
 void HelloTriangle::createIndexBuffer() {

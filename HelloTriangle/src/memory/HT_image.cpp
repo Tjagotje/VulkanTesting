@@ -151,10 +151,6 @@ void Image::gen_mipmaps(
             .dstOffsets     = std::array<vk::Offset3D, 2>({{}, {1 < mipWidth ? mipWidth / 2 : 1, 1 < mipHeight ? mipHeight / 2 : 1, 1}})
         };
 
-        if (i == mLevelCount - 1) {
-            continue;
-        }
-
         commandBuffer.blitImage(
             mImg, 
             vk::ImageLayout::eGeneral, 
@@ -163,6 +159,11 @@ void Image::gen_mipmaps(
             blit, 
             vk::Filter::eLinear
         );
+
+
+        if (i == mLevelCount - 1) {
+            continue;
+        }
     
         if (1 < mipWidth) {
             mipWidth /= 2;

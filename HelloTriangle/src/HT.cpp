@@ -113,7 +113,7 @@ void HelloTriangle::drawFrame() {
 
     shadowProj = glm::perspective(
         glm::radians(40.0f),
-        static_cast<float>(swapChainExtent.width) / static_cast<float>(swapChainExtent.height),
+        1.0f,
         0.2f, 20.0f);
 
     viewProj = glm::perspective(
