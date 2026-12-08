@@ -12,7 +12,7 @@ endif()
 
 include(FetchContent)
 
-set(FETCHCONTENT_QUIET OFF)
+# set(FETCHCONTENT_QUIET OFF)
 FetchContent_Declare(
     vk_bootstrap
     URL https://github.com/charles-lunarg/vk-bootstrap/archive/refs/tags/v1.3.295.tar.gz  # use your tag
@@ -25,8 +25,12 @@ find_package(Vulkan REQUIRED)
 
 add_executable(FluidSim
     src/Main.cpp
+    src/app/App.cpp
+    src/vulkanEngine/VulkanEngine.cpp
     src/renderEngine/RenderEngine.cpp
+    src/renderEngine/DrawStage.cpp
     src/memory/Allocator.cpp
+    src/memory/Buffer.cpp
     src/memory/vk_mem_alloc.cpp
 )
 

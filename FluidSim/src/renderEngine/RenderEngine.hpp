@@ -1,56 +1,39 @@
 #pragma once
 
-// #include "vulkan/vulkan.hpp"
-#include "vulkan/vulkan.hpp"
-#include <vulkan/vulkan.hpp>
-#include <vulkan/vulkan_raii.hpp>
-#define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
+#include "renderEngine/RenderStage.hpp"
+#include "vulkanEngine/VulkanEngine.hpp"
 
-#include "memory/Allocator.hpp"
+#include "memory/Buffer.hpp"
 
 namespace FluidSim {
 
 class RenderEngine {
 public:
-    RenderEngine() = default;
-    ~RenderEngine() = default;
+    RenderEngine(VulkanEngine& vulkan);
+    ~RenderEngine();
 
-    void init();
-
+    void drawFrame(uint32_t frameIndex);
 private:
-    void initGLFW();
-    void initVulkan();
-    void initAllocator();
     void initCommandBuffers();
-    void recreateSwapChain();
+    void initSyncObjects();
+    void initBuffers();
 
-    const uint32_t MAX_FRAMES_IN_FLIGHT = 3;
-
-    vk::raii::Context context;
-    vk::raii::Instance instance = nullptr;
-    vk::raii::DebugUtilsMessengerEXT dbgMsg = nullptr;
-    vk::raii::PhysicalDevice physDevice = nullptr;
-    vk::raii::Device device = nullptr;
-
-    GLFWwindow *window = nullptr;
-    vk::raii::SurfaceKHR surface = nullptr;
-
-    vk::raii::SwapchainKHR swapChain = nullptr;
-    vk::SurfaceFormatKHR scSurfaceFormat;
-    vk::Extent2D    scExtent;
-    std::vector<vk::raii::ImageView> scImageViews;
+    VulkanEngine& vulkan;
+    const uint32_t MAX_FRAMES_IN_FLIGHT;
 
     uint32_t graphicsQueueIndex;
     vk::raii::CommandPool graphicsCommandPool = nullptr;
     std::vector<vk::raii::CommandBuffer> graphicsCommandBuffers;
 
-    uint32_t computeQueueIndex;
-    vk::raii::CommandPool computeCommandPool = nullptr;
-    std::vector<vk::raii::CommandBuffer> computeCommandBuffers;
+    std::vector<vk::raii::Semaphore>    renderedSemaphores;
+    std::vector<vk::raii::Semaphore>    presentedSemaphores;
+    std::vector<vk::raii::Fence>        inFlightFences;
 
+    Buffer vertexBuffer;
+    Buffer indexBuffer;
 
-    Allocator allocator;
+    std::vector<std::unique_ptr<RenderStage>> renderStages;
+
 
 };
 
