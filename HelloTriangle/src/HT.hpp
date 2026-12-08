@@ -145,7 +145,7 @@ private:
     vk::raii::Pipeline shadowPipeline = nullptr;
     vk::raii::PipelineLayout shadowPipelineLayout = nullptr;
 
-    vk::SampleCountFlagBits msaaSamples = vk::SampleCountFlagBits::e4;
+    vk::SampleCountFlagBits msaaSamples = vk::SampleCountFlagBits::e2;
 
 
     const std::vector<Vertex> vertices = {

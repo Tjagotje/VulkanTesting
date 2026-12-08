@@ -350,7 +350,7 @@ void HelloTriangle::createTextureImage()
 
     stbi_image_free(pixels);
 
-    textureImage.gen_mipmaps(commandBuffer);
+    textureImage.gen_mipmaps(commandBuffer, vk::ImageLayout::eShaderReadOnlyOptimal);
 
     endSingleTimeCommands(std::move(commandBuffer));
 
@@ -366,10 +366,10 @@ void HelloTriangle::createTextureSampler() {
         .addressModeV     = vk::SamplerAddressMode::eRepeat,
         .addressModeW     = vk::SamplerAddressMode::eRepeat,
         .mipLodBias       = 0.0f,
-        .anisotropyEnable = vk::True,
+        .anisotropyEnable = vk::False,
         .maxAnisotropy    = 2.0f, //properties.limits.maxSamplerAnisotropy,
         .minLod           = 0.0f,
-        .maxLod           = static_cast<float>(mipLevels - 1)
+        .maxLod           = vk::LodClampNone //static_cast<float>(mipLevels - 1)
     };
 
     textureSampler = vk::raii::Sampler(device, samplerInfo);

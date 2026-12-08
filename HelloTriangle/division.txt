@@ -1,0 +1,38 @@
+Main.cpp
+* creates App, calls app.run()
+
+HT:
+* run() = init window, vulkan... = renderEngine object
+    *  mainLoop()
+    * cleanup()
+
+
+renderEngine init:
+* create window         x
+* create instance       x
+* create surface        x
+* create device         x
+* init VMA              x
+* create SwapChain      x
+* create SwapImageViews x
+* create CommandPool    x
+* create CommandBuffers x
+
+* create shared resources
+* vertex buffer & index buffer
+
+per render pass
+* createDescriptorSetLayout
+* createPipeline
+* create Resources
+    (color / depth / shadow / compute?)
+    textures
+
+drawFrame:
+* wait inFlightFence
+* get swapchain image
+* recordShaddowCommandBuffer
+* recordCommandBuffer
+* updateUniformBuffer
+* submit buffer
+* present image

@@ -111,14 +111,15 @@ void Image::init_layout(
 }
 
 void Image::gen_mipmaps(
-    vk::raii::CommandBuffer& commandBuffer
+    vk::raii::CommandBuffer& commandBuffer,
+    vk::ImageLayout final_layout
 ) {
     vk::ImageMemoryBarrier2 barrier{
         .srcStageMask        = vk::PipelineStageFlagBits2::eBlit,
         .srcAccessMask       = vk::AccessFlagBits2::eTransferWrite,
         .dstStageMask        = vk::PipelineStageFlagBits2::eBlit,
         .dstAccessMask       = vk::AccessFlagBits2::eTransferRead,
-        .oldLayout           = vk::ImageLayout::eUndefined,
+        .oldLayout           = vk::ImageLayout::eGeneral,
         .newLayout           = vk::ImageLayout::eGeneral,
         .srcQueueFamilyIndex = vk::QueueFamilyIgnored,
         .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
@@ -127,12 +128,6 @@ void Image::gen_mipmaps(
             0, mLevelCount,
             0, 1}
     };
-
-    barrier.srcStageMask = vk::PipelineStageFlagBits2::eBlit;
-    barrier.dstStageMask = vk::PipelineStageFlagBits2::eBlit;
-    barrier.srcAccessMask = vk::AccessFlagBits2::eTransferWrite;
-    barrier.dstAccessMask = vk::AccessFlagBits2::eTransferRead;
-    barrier.oldLayout = vk::ImageLayout::eGeneral;
 
     int32_t mipWidth  = mExtent.width;
     int32_t mipHeight = mExtent.height;
@@ -159,11 +154,6 @@ void Image::gen_mipmaps(
             blit, 
             vk::Filter::eLinear
         );
-
-
-        if (i == mLevelCount - 1) {
-            continue;
-        }
     
         if (1 < mipWidth) {
             mipWidth /= 2;
@@ -177,6 +167,11 @@ void Image::gen_mipmaps(
     barrier.dstAccessMask = vk::AccessFlagBits2::eShaderSampledRead;
     barrier.srcStageMask  = vk::PipelineStageFlagBits2::eBlit;
     barrier.dstStageMask  = vk::PipelineStageFlagBits2::eFragmentShader; 
+    barrier.oldLayout = vk::ImageLayout::eGeneral;
+    barrier.newLayout = final_layout;
+    barrier.subresourceRange = {vk::ImageAspectFlagBits::eColor,
+            0, mLevelCount,
+            0, 1};
 
     commandBuffer.pipelineBarrier2(
         vk::DependencyInfo{

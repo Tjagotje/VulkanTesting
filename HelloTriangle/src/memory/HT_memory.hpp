@@ -146,7 +146,8 @@ public:
     );
 
     void gen_mipmaps(
-        vk::raii::CommandBuffer& commandBuffer
+        vk::raii::CommandBuffer& commandBuffer,
+        vk::ImageLayout          final_layout
     );
 
 private:

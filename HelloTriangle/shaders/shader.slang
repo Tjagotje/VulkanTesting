@@ -139,7 +139,7 @@ float shadowPCF(float2 uv, float depth, float2 pixel)
 
     float sum = 0.0;
 
-    for(int i = 0; i < 16; i++){
+    for(int i = 0; i < 8; i++){
         float2 p = 2.0 * poissonDisk[i];
         p = float2(c * p.x - s * p.y, s * p.x + c*  p.y );
         sum += shadowSampler.SampleCmpLevelZero(uv + p * texel, depth);

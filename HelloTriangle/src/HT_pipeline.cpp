@@ -392,7 +392,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     transition_image_layout(
         &swapChainImages[imageIndex],
         vk::ImageLayout::eUndefined,
-        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eColorAttachmentOptimal,
         {},                                                        
         vk::AccessFlagBits2::eColorAttachmentWrite,                
         vk::PipelineStageFlagBits2::eColorAttachmentOutput,        
@@ -403,7 +403,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     depthImage.transition_layout(
         commandBuffers[frameIndex],
         vk::ImageLayout::eUndefined,
-        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eDepthAttachmentOptimal,
         vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
         vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
         vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
@@ -414,7 +414,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     colorImage.transition_layout(
         commandBuffers[frameIndex],
         vk::ImageLayout::eUndefined,
-        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eColorAttachmentOptimal,
         vk::AccessFlagBits2::eColorAttachmentWrite,
         vk::AccessFlagBits2::eColorAttachmentWrite,
         vk::PipelineStageFlagBits2::eColorAttachmentOutput,
@@ -423,15 +423,15 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     );
 
 
-    vk::ClearValue  clearColor = vk::ClearColorValue(0.1f, 0.1f, 0.1f, 1.0f);
+    vk::ClearValue  clearColor = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 0.0f);
     vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
     vk::RenderingAttachmentInfo attachmentInfo = {
         .imageView = colorImage.view(),
-        .imageLayout = vk::ImageLayout::eGeneral,
+        .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
         .resolveMode = vk::ResolveModeFlagBits::eAverage,
         .resolveImageView = swapChainImageViews[imageIndex],
-        .resolveImageLayout = vk::ImageLayout::eGeneral,
+        .resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eDontCare,
         .clearValue  = clearColor
@@ -439,7 +439,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
 
     vk::RenderingAttachmentInfo depthAttachmentInfo = {
         .imageView   = depthImage.view(),
-        .imageLayout = vk::ImageLayout::eGeneral,
+        .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
         .loadOp      = vk::AttachmentLoadOp::eClear,
         .storeOp     = vk::AttachmentStoreOp::eDontCare,
         .clearValue  = clearDepth
@@ -486,7 +486,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     vk::DescriptorImageInfo imageInfo {
         .sampler = *textureSampler,
         .imageView = textureImage.view(),
-        .imageLayout = vk::ImageLayout::eGeneral
+        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
     };
 
     vk::WriteDescriptorSet write{
@@ -538,7 +538,7 @@ void HelloTriangle::recordCommandBuffer(uint32_t imageIndex) {
     // After rendering, transition the swapchain image to vk::ImageLayout::ePresentSrcKHR
     transition_image_layout(
         &swapChainImages[imageIndex],
-        vk::ImageLayout::eGeneral,
+        vk::ImageLayout::eColorAttachmentOptimal,
         vk::ImageLayout::ePresentSrcKHR,
         vk::AccessFlagBits2::eColorAttachmentWrite,             // srcAccessMask
         {},                                                     // dstAccessMask
