@@ -6,7 +6,7 @@ namespace FluidSim {
 
 class DrawStage : public RenderStage {
 public:
-    DrawStage();
+    DrawStage(vk::raii::Device &device);
     void record(vk::raii::CommandBuffer &cmd) override;
     void resize(vk::Extent2D ext) override;
 private:
