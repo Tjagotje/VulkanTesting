@@ -3,7 +3,6 @@
 #include <vulkan/vulkan_raii.hpp>
 #include <iostream>
 
-#include "Vertex.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
 
 #include <glm/ext/matrix_transform.hpp>
@@ -14,16 +13,19 @@
 
 namespace FluidSim {
 
-DrawStage::DrawStage(const VulkanEngine& vulkan, const Buffer& vertexBuffer, const Buffer& indexBuffer) 
-    : RenderStage(vulkan), vertexBuffer(vertexBuffer), indexBuffer(indexBuffer)
+DrawStage::DrawStage(
+    const VulkanEngine& vulkan,
+    const std::vector<Buffer>& spherePos,
+    const std::vector<Buffer>& sphereVel,
+    uint32_t sphere_count
+) : RenderStage(vulkan), spherePos(spherePos), sphereVel(sphereVel), sphere_count(sphere_count)
 {
     createDescriptorSetLayout();
     createPipeline();
     createImages();
 }
 
-void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex) {
-    std::cout << "Draw stage!" << std::endl;
+void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32_t frameIndex) {
 
     depthImage.transition_layout(
         cmd,
@@ -91,11 +93,7 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex) {
 
     cmd.setScissor(0, vk::Rect2D(vk::Offset2D(0,0), extent));
 
-    cmd.bindVertexBuffers(0, vertexBuffer.handle(), {0});
-
-    cmd.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint32);
-
-    glm::mat4 viewProj = glm::perspective(
+    glm::mat4 proj = glm::perspective(
         glm::radians(45.0f),
         static_cast<float>(extent.width) / static_cast<float>(extent.height),
         0.1f, 40.0f
@@ -107,18 +105,21 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex) {
     );
 
     PushData pd = {
-        .viewproj = viewProj * view
+        .view = view,
+        .proj = proj,
+        .spherePos = spherePos[frameIndex].address(vulkan.device()),
+        .sphereVel = sphereVel[frameIndex].address(vulkan.device())
     };
 
     cmd.pushConstants<PushData>(
         *pipelineLayout,
-        vk::ShaderStageFlagBits::eVertex,
+        vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
         0,
         pd
     );
 
-    cmd.drawIndexed(4907520, 1, 0, 0, 0);
-    
+    cmd.draw(4, sphere_count, 0, 0);
+
     cmd.endRendering();
 
 }
@@ -207,26 +208,20 @@ void DrawStage::createPipeline() {
         .dynamicStateCount = static_cast<uint32_t>(dynamicStates.size()),
         .pDynamicStates = dynamicStates.data()
     };
-
-    // Input data
-    auto bindingDescription = Vertex::getBindingDescription();
-    auto attributeDescriptions = Vertex::getAttributeDescriptions();
-    vk::PipelineVertexInputStateCreateInfo vertexInputInfo{
-        .vertexBindingDescriptionCount = 1,
-        .pVertexBindingDescriptions = &bindingDescription,
-        .vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size()),
-        .pVertexAttributeDescriptions = attributeDescriptions.data()
-    };
-
-    // assemble topology
-    vk::PipelineInputAssemblyStateCreateInfo inputAssembly{
-        .topology = vk::PrimitiveTopology::eTriangleList
-    };
     vk::PipelineViewportStateCreateInfo viewportState{
         .viewportCount = 1,
         .scissorCount = 1
     };
 
+
+    // No vertexInputInfo !! We generate quads in-shader.
+    vk::PipelineVertexInputStateCreateInfo vertexInputInfo{};
+    vk::PipelineInputAssemblyStateCreateInfo inputAssembly{
+        .topology = vk::PrimitiveTopology::eTriangleStrip,
+        .primitiveRestartEnable = vk::False
+    };
+
+    
     // rasterization
     vk::PipelineRasterizationStateCreateInfo rasterizer{
         .depthClampEnable        = vk::False,
@@ -238,11 +233,11 @@ void DrawStage::createPipeline() {
         .lineWidth               = 1.0f
     };
 
-    // Multisampling turned OFF
+    // Multisampling turned On
     vk::PipelineMultisampleStateCreateInfo multisampling{
         .rasterizationSamples = vk::SampleCountFlagBits::e4,
         .sampleShadingEnable = vk::False,
-        .minSampleShading = 0.0f
+        .alphaToCoverageEnable = vk::True
     };
 
     // No color blending
@@ -260,7 +255,7 @@ void DrawStage::createPipeline() {
 
     // pusconstants & layout
     vk::PushConstantRange pushRange{
-        .stageFlags = vk::ShaderStageFlagBits::eVertex,
+        .stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment,
         .offset     = 0,
         .size       = sizeof(PushData)
     };

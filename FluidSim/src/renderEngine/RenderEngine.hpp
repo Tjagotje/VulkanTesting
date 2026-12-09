@@ -10,7 +10,7 @@ namespace FluidSim {
 
 class RenderEngine {
 public:
-    RenderEngine(VulkanEngine& vulkan);
+    RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count);
     ~RenderEngine();
 
     void drawFrame(uint32_t frameIndex);
@@ -18,6 +18,8 @@ private:
     void initCommandBuffers();
     void initSyncObjects();
     void initBuffers();
+
+    const uint32_t sphere_count;
 
     void scImageTransitionDraw(vk::raii::CommandBuffer& cmd, const vk::Image &scImage);
     void scImageTransitionPresent(vk::raii::CommandBuffer& cmd, const vk::Image &scImage);
@@ -33,12 +35,10 @@ private:
     std::vector<vk::raii::Semaphore>    presentedSemaphores;
     std::vector<vk::raii::Fence>        inFlightFences;
 
-    Buffer vertexBuffer;
-    Buffer indexBuffer;
+    std::vector<Buffer> spherePos;
+    std::vector<Buffer> sphereVel;
 
     std::vector<std::unique_ptr<RenderStage>> renderStages;
-
-
 };
 
 }

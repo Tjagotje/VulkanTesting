@@ -1,12 +1,16 @@
 #include "App.hpp"
 #include "renderEngine/RenderEngine.hpp"
 
+#include <iostream>
+
 #include <GLFW/glfw3.h>
+#include <chrono>
+#include <thread>
 
 namespace FluidSim {
 
 App::App()
-    : renderEngine(vulkanEngine)
+    : renderEngine(vulkanEngine, 10)
 {
     // and now what?    
 }
@@ -17,6 +21,10 @@ void App::run() {
     // Main loop
     GLFWwindow* window = vulkanEngine.window();
 
+    using clock = std::chrono::steady_clock;
+    auto lastFrameTime = clock::now();
+    int frameCount = 0;
+
     while(!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
@@ -26,6 +34,20 @@ void App::run() {
 
         renderEngine.drawFrame(vulkanEngine.frameIndex());
         vulkanEngine.increaseFrameIndex();
+
+        frameCount++;
+
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+
+        if ((frameCount % 300) == 0) {
+            auto now = clock::now();
+            std::chrono::duration<double> elapsed = now - lastFrameTime;
+            double fps = 300 / elapsed.count();
+            lastFrameTime = now;
+
+            std::cout << "FPS = " << fps << std::endl;
+        }
     }
 }
 

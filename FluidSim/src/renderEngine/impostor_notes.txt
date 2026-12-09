@@ -1,0 +1,6 @@
+Following Ch13 of 
+https://www.cse.chalmers.se/edu/course.2018/TDA362/LearningModern3DGraphicsProgramming.pdf
+
+We render a simple square quad (4 vertex triangle strip)
+We use discard if lensqr > 1.0
+

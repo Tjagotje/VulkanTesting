@@ -7,7 +7,8 @@ namespace FluidSim {
 enum class BufferType {
     Auto,
     Device,
-    Staging
+    Staging,
+    Storage
 };
 
 class Buffer {

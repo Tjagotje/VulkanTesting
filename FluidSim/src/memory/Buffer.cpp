@@ -5,9 +5,6 @@
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vulkan_raii.hpp>
 
-#include <iostream>
-
-
 namespace FluidSim {
 
 Buffer::Buffer(
@@ -36,6 +33,12 @@ Buffer::Buffer(
             allocInfo = {
                 .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT,
                 .usage = VMA_MEMORY_USAGE_AUTO
+            };
+            break;
+        case BufferType::Storage:
+            allocInfo = {
+                .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT,
+                .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE
             };
             break;
     }
@@ -113,8 +116,6 @@ void Buffer::copyMemoryStaged(
     vk::SubmitInfo submitInfo{.commandBufferCount = 1, .pCommandBuffers = &*commandBuffer};
     queue.submit(submitInfo, nullptr);
     queue.waitIdle();
-
-    std::cout << "Done copying staged buffer!!" << std::endl;
 }
 
 }

@@ -1,33 +1,69 @@
-struct VertexInput
-{
-    float3 pos : POSITION;
-    float3 normal : NORMAL;
-};
-
-struct VertexOutput
-{
-    float4 position : SV_Position;
-    float3 normal : TEXCOORD0;
-};
-
 struct PushData {
-    float4x4 viewproj;
+    float4x4 view;
+    float4x4 proj;
+    float4* spherePos;
+    float4* sphereVel;
 };
 
-[[vk::push_constant]] ConstantBuffer<PushData> pc;
+static const float R = 0.2;
+static const float RR = R * R;
+static const float invR = 1 / R;
+
+[[vk::push_constant]] ConstantBuffer<PushData> pd;
+
+struct VSOut {
+    float4 pos : SV_Position;
+    float3 viewPos : VIEWPOS;
+    nointerpolation float3 center : CENTER;
+};
 
 [shader("vertex")]
-VertexOutput vertMain(VertexInput input)
+VSOut vertMain(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
-    VertexOutput output;
-    output.position = mul(pc.viewproj, float4(input.pos, 1.0));
-    output.normal = mul(pc.viewproj, float4(input.normal, 1.0)).xyz;
-    return output;
+    float3 c = mul(pd.view, float4(pd.spherePos[iid].xyz, 1.0)).xyz;
+
+    float2 corner = float2(
+        ((vid & 1) == 0) ? -1.0 : 1.0,
+        ((vid & 2) == 0) ? 1.0 : -1.0
+    );
+
+    float d2 = dot(c,c);
+    float scale = sqrt(d2 / max(d2 - RR, 1e-6)) * sqrt(d2) / max(abs(c.z), 1e-6);
+    float3 p = c + float3(corner * R * scale, 0.0);
+
+    VSOut o;
+    o.pos       = mul(pd.proj, float4(p, 1.0));
+    o.viewPos   = p;
+    o.center    = c;
+    return o;
 }
 
+struct FSOut {
+    float4 color : SV_Target;
+    float  depth : SV_DepthLessEqual;
+};
+
+static const float3 ndl_vec = normalize(float3(0.4, 0.7, 0.6));
+
 [shader("fragment")]
-float4 fragMain(VertexOutput input) : SV_Target0
-{
-    float3 color = normalize(input.normal) * 0.5 + 0.5;
-    return float4(color, 1.0);
+FSOut fragMain(VSOut in){
+    float3 dir = normalize(in.viewPos);
+    float b = dot(dir, in.center);
+    float disc = b * b - (dot(in.center, in.center) - RR);
+    float alpha = saturate(disc / max(fwidth(disc), 1e-6));
+
+
+    if (alpha <= 0.0)
+        discard;
+
+    float3 hit = dir * (b - sqrt(max(disc, 0.0)));
+    float3 normal = (hit - in.center) * invR;
+
+    float4 clip = mul(pd.proj, float4(hit, 1.0));
+
+    FSOut o;
+    o.depth = clip.z / clip.w;
+    float ndl = saturate(dot(normal, ndl_vec));
+    o.color = float4(float3(0.2, 0.5, 1.0) * (0.15 + 0.85 * ndl), alpha);
+    return o;
 }

@@ -3,7 +3,6 @@
 #include "renderEngine/DrawStage.hpp"
 #include "vulkan/vulkan.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
-#include "Vertex.hpp"
 
 #include <iostream>
 #include <stdexcept>
@@ -12,15 +11,16 @@
 
 namespace FluidSim {
 
-RenderEngine::RenderEngine(VulkanEngine& vulkan) 
-    : vulkan(vulkan),
+RenderEngine::RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count) 
+    : vulkan(vulkan), 
+      sphere_count(sphere_count),
       MAX_FRAMES_IN_FLIGHT(vulkan.MAX_FRAMES_IN_FLIGHT)
 {
     initCommandBuffers();
     initSyncObjects();
     initBuffers();
 
-    renderStages.push_back(std::make_unique<DrawStage>(vulkan, vertexBuffer, indexBuffer));
+    renderStages.push_back(std::make_unique<DrawStage>(vulkan, spherePos, sphereVel, sphere_count));
 
     std::cout << "RenderEngine init succesfull!" << std::endl;
 }
@@ -94,7 +94,7 @@ void RenderEngine::drawFrame(uint32_t frameIndex){
     
 
     for(auto& stage : renderStages) {
-        stage->record(cmd, imageIndex);
+        stage->record(cmd, imageIndex, frameIndex);
     }
 
     scImageTransitionPresent(cmd, scImage);
@@ -132,44 +132,49 @@ void RenderEngine::drawFrame(uint32_t frameIndex){
 }
 
 void RenderEngine::initBuffers() {
-    auto [vertices, indices] = Vertex::generateSphere(
-        640, 1280);
+    vk::DeviceSize size = sizeof(glm::vec4) * sphere_count;
 
-    std::cout << "vertices: " << vertices.size() << " & indices: " << indices.size() << std::endl;
+    std::vector<glm::vec4> hostSpherePos(sphere_count);
+    std::vector<glm::vec4> hostSphereVel(sphere_count);
 
-    // Allocate vertices
-    vk::DeviceSize vertexBufferSize = sizeof(vertices[0]) * vertices.size();
-    vertexBuffer = Buffer(
-        &vulkan.allocator(),
-        vertexBufferSize,
-        vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eTransferDst,
-        BufferType::Device
-    );
+    for(int i = 0; i < sphere_count; i++){
+        hostSpherePos[i].x = 0.2f * i;
+    }
 
-    vertexBuffer.copyMemoryStaged(
-        vertices.data(),
-        vertexBufferSize,
-        graphicsCommandPool,
-        vulkan.device(),
-        vulkan.graphicsQueue()
-    );
+    const auto bufferUsage = 
+        vk::BufferUsageFlagBits::eStorageBuffer
+        | vk::BufferUsageFlagBits::eTransferDst
+        | vk::BufferUsageFlagBits::eShaderDeviceAddress;
 
-    // Allocate indices
-    vk::DeviceSize indexBufferSize = sizeof(indices[0]) * indices.size();
-    indexBuffer = Buffer(
-        &vulkan.allocator(),
-        indexBufferSize,
-        vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst,
-        BufferType::Device
-    );
+    for(auto frameIndex = 0; frameIndex < MAX_FRAMES_IN_FLIGHT; ++frameIndex){
+        spherePos.emplace_back(
+            &vulkan.allocator(),
+            size,
+            bufferUsage,
+            BufferType::Storage
+        );
+        spherePos.back().copyMemoryStaged(
+            hostSpherePos.data(),
+            size,
+            graphicsCommandPool,
+            vulkan.device(),
+            vulkan.graphicsQueue());
 
-    indexBuffer.copyMemoryStaged(
-        indices.data(),
-        indexBufferSize,
-        graphicsCommandPool,
-        vulkan.device(),
-        vulkan.graphicsQueue()
-    );
+        sphereVel.emplace_back(
+            &vulkan.allocator(),
+            size,
+            bufferUsage,
+            BufferType::Storage
+        );
+
+        sphereVel.back().copyMemoryStaged(
+            hostSphereVel.data(),
+            size,
+            graphicsCommandPool,
+            vulkan.device(),
+            vulkan.graphicsQueue());
+    }
+
 }
 
 void RenderEngine::scImageTransitionDraw(vk::raii::CommandBuffer &cmd, const vk::Image &scImage){

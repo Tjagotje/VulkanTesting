@@ -9,7 +9,7 @@ class RenderStage {
 public:
     RenderStage(const VulkanEngine& vulkan) : vulkan(vulkan) {}
     virtual ~RenderStage() = default;
-    virtual void record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex) = 0;
+    virtual void record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32_t frameIndex) = 0;
     virtual void resize(vk::Extent2D) = 0;
 protected:
     vk::raii::ShaderModule readShader(
