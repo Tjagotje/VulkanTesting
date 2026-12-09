@@ -7,7 +7,7 @@
 
 namespace FluidSim {
 
-DrawStage::DrawStage(vk::raii::Device &device) {
+DrawStage::DrawStage(const vk::raii::Device &device) {
     createPipeline(device);
 }
 
@@ -19,7 +19,7 @@ void DrawStage::resize(vk::Extent2D ext){
     // TODO
 }
 
-void DrawStage::createPipeline(vk::raii::Device& device) {
+void DrawStage::createPipeline(const vk::raii::Device& device) {
     // Shaders
     vk::raii::ShaderModule shaderModule = readShader(
         device,

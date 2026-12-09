@@ -29,6 +29,7 @@ add_executable(FluidSim
     src/vulkanEngine/VulkanEngine.cpp
     src/renderEngine/RenderEngine.cpp
     src/renderEngine/DrawStage.cpp
+    src/renderEngine/RenderStage.cpp
     src/memory/Allocator.cpp
     src/memory/Buffer.cpp
     src/memory/vk_mem_alloc.cpp

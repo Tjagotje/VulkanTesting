@@ -20,7 +20,7 @@ RenderEngine::RenderEngine(VulkanEngine& vulkan)
     
     initBuffers();
 
-    renderStages.emplace_back(std::make_unique<DrawStage>());
+    renderStages.push_back(std::make_unique<DrawStage>(vulkan.device()));
 
     std::cout << "RenderEngine init succesfull!" << std::endl;
 }

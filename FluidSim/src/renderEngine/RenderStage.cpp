@@ -20,7 +20,7 @@ static std::vector<char> readFile(const std::string& filename) {
     return buffer;
 }
     
-vk::raii::ShaderModule readShader(vk::raii::Device& device, const std::string& filename) {
+vk::raii::ShaderModule RenderStage::readShader(const vk::raii::Device& device, const std::string& filename) {
     auto code = readFile(filename);
     vk::ShaderModuleCreateInfo createInfo{
         .codeSize = code.size() * sizeof(char),
