@@ -40,7 +40,7 @@ VSOut vertMain(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 
 struct FSOut {
     float4 color : SV_Target;
-    float  depth : SV_DepthLessEqual;
+    //float  depth : SV_DepthLessEqual;
 };
 
 static const float3 ndl_vec = normalize(float3(0.4, 0.7, 0.6));
@@ -62,7 +62,7 @@ FSOut fragMain(VSOut in){
     float4 clip = mul(pd.proj, float4(hit, 1.0));
 
     FSOut o;
-    o.depth = clip.z / clip.w;
+    //o.depth = clip.z / clip.w;
     float ndl = saturate(dot(normal, ndl_vec));
     o.color = float4(float3(0.2, 0.5, 1.0) * (0.15 + 0.85 * ndl), alpha);
     return o;
