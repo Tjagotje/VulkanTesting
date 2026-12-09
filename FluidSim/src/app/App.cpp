@@ -7,10 +7,12 @@
 #include <chrono>
 #include <thread>
 
+const uint32_t sphere_count = 100000;
+
 namespace FluidSim {
 
 App::App()
-    : renderEngine(vulkanEngine, 10)
+    : renderEngine(vulkanEngine, sphere_count)
 {
     // and now what?    
 }
@@ -38,7 +40,7 @@ void App::run() {
         frameCount++;
 
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        //std::this_thread::sleep_for(std::chrono::milliseconds(3));
 
         if ((frameCount % 300) == 0) {
             auto now = clock::now();
@@ -47,6 +49,13 @@ void App::run() {
             lastFrameTime = now;
 
             std::cout << "FPS = " << fps << std::endl;
+
+            std::string title = "Rendering "
+                + std::to_string(sphere_count)
+                + " spheres @ "
+                + std::to_string(static_cast<int>(fps+0.5))
+                + " FPS";
+            glfwSetWindowTitle(window, title.c_str());
         }
     }
 }

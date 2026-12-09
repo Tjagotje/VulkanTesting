@@ -5,7 +5,7 @@ struct PushData {
     float4* sphereVel;
 };
 
-static const float R = 0.2;
+static const float R = 0.02;
 static const float RR = R * R;
 static const float invR = 1 / R;
 

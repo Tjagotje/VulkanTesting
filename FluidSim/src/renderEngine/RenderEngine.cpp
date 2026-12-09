@@ -7,7 +7,11 @@
 #include <iostream>
 #include <stdexcept>
 #include <memory>
+#include <random>
+
 #include <vulkan/vulkan_core.h>
+
+
 
 namespace FluidSim {
 
@@ -137,9 +141,11 @@ void RenderEngine::initBuffers() {
     std::vector<glm::vec4> hostSpherePos(sphere_count);
     std::vector<glm::vec4> hostSphereVel(sphere_count);
 
-    for(int i = 0; i < sphere_count; i++){
-        hostSpherePos[i].x = 0.2f * i;
-    }
+    std::mt19937 rng{std::random_device{}()};
+    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+
+    for (auto& p : hostSpherePos)
+        p = glm::vec4(dist(rng), dist(rng), dist(rng), 1.0f);
 
     const auto bufferUsage = 
         vk::BufferUsageFlagBits::eStorageBuffer
