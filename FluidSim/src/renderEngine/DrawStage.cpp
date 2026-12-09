@@ -93,7 +93,7 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex) {
 
     cmd.bindVertexBuffers(0, vertexBuffer.handle(), {0});
 
-    cmd.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint16);
+    cmd.bindIndexBuffer(indexBuffer.handle(), 0, vk::IndexType::eUint32);
 
     glm::mat4 viewProj = glm::perspective(
         glm::radians(45.0f),
@@ -117,7 +117,7 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex) {
         pd
     );
 
-    cmd.drawIndexed(48384, 1, 0, 0, 0);
+    cmd.drawIndexed(4907520, 1, 0, 0, 0);
     
     cmd.endRendering();
 

@@ -133,7 +133,7 @@ void RenderEngine::drawFrame(uint32_t frameIndex){
 
 void RenderEngine::initBuffers() {
     auto [vertices, indices] = Vertex::generateSphere(
-        64, 128);
+        640, 1280);
 
     std::cout << "vertices: " << vertices.size() << " & indices: " << indices.size() << std::endl;
 

@@ -24,17 +24,17 @@ struct Vertex{
             }};
     }
 
-    static std::pair<std::vector<Vertex>, std::vector<uint16_t>> generateSphere(
-        uint16_t stacks = 8, uint16_t slices = 16
+    static std::pair<std::vector<Vertex>, std::vector<uint32_t>> generateSphere(
+        uint32_t stacks = 8, uint32_t slices = 16
     ) {
         std::vector<Vertex> vertices;
-        std::vector<uint16_t> indices;
+        std::vector<uint32_t> indices;
         vertices.reserve((stacks + 1) * (slices + 1));
         indices.reserve(6 * slices * (stacks - 1));
 
-        for (uint16_t i = 0; i <= stacks; ++i) {
+        for (uint32_t i = 0; i <= stacks; ++i) {
             float theta = glm::pi<float>() * i / stacks;
-            for (uint16_t j = 0; j <= slices; ++j) {
+            for (uint32_t j = 0; j <= slices; ++j) {
                 float phi = glm::two_pi<float>() * j / slices;
                 glm::vec3 p{
                     std::sin(theta) * std::cos(phi),
@@ -45,12 +45,12 @@ struct Vertex{
             }
         }
 
-        for (uint16_t i = 0; i < stacks; ++i) {
-            for (uint16_t j = 0; j < slices; ++j) {
-                uint16_t a = i * (slices + 1) + j;
-                uint16_t b = a + slices + 1;
-                uint16_t c = b + 1;
-                uint16_t d = a + 1;
+        for (uint32_t i = 0; i < stacks; ++i) {
+            for (uint32_t j = 0; j < slices; ++j) {
+                uint32_t a = i * (slices + 1) + j;
+                uint32_t b = a + slices + 1;
+                uint32_t c = b + 1;
+                uint32_t d = a + 1;
 
                 if (i != 0)          indices.insert(indices.end(), {a, d, c});
                 if (i != stacks - 1) indices.insert(indices.end(), {a, c, b});
