@@ -8,6 +8,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <memory>
+#include <vulkan/vulkan_core.h>
 
 namespace FluidSim {
 
@@ -17,10 +18,9 @@ RenderEngine::RenderEngine(VulkanEngine& vulkan)
 {
     initCommandBuffers();
     initSyncObjects();
-    
     initBuffers();
 
-    renderStages.push_back(std::make_unique<DrawStage>(vulkan.device()));
+    renderStages.push_back(std::make_unique<DrawStage>(vulkan, vertexBuffer, indexBuffer));
 
     std::cout << "RenderEngine init succesfull!" << std::endl;
 }
@@ -85,12 +85,19 @@ void RenderEngine::drawFrame(uint32_t frameIndex){
         nullptr
     );
 
+    const vk::Image &scImage = vulkan.swapChainImage(imageIndex);
+
     auto &cmd = graphicsCommandBuffers[frameIndex];
     cmd.begin({});
 
+    scImageTransitionDraw(cmd, scImage);
+    
+
     for(auto& stage : renderStages) {
-        stage->record(cmd);
+        stage->record(cmd, imageIndex);
     }
+
+    scImageTransitionPresent(cmd, scImage);
 
     cmd.end();
 
@@ -126,7 +133,9 @@ void RenderEngine::drawFrame(uint32_t frameIndex){
 
 void RenderEngine::initBuffers() {
     auto [vertices, indices] = Vertex::generateSphere(
-        8, 16);
+        64, 128);
+
+    std::cout << "vertices: " << vertices.size() << " & indices: " << indices.size() << std::endl;
 
     // Allocate vertices
     vk::DeviceSize vertexBufferSize = sizeof(vertices[0]) * vertices.size();
@@ -147,14 +156,14 @@ void RenderEngine::initBuffers() {
 
     // Allocate indices
     vk::DeviceSize indexBufferSize = sizeof(indices[0]) * indices.size();
-    vertexBuffer = Buffer(
+    indexBuffer = Buffer(
         &vulkan.allocator(),
         indexBufferSize,
         vk::BufferUsageFlagBits::eIndexBuffer | vk::BufferUsageFlagBits::eTransferDst,
         BufferType::Device
     );
 
-    vertexBuffer.copyMemoryStaged(
+    indexBuffer.copyMemoryStaged(
         indices.data(),
         indexBufferSize,
         graphicsCommandPool,
@@ -162,5 +171,59 @@ void RenderEngine::initBuffers() {
         vulkan.graphicsQueue()
     );
 }
+
+void RenderEngine::scImageTransitionDraw(vk::raii::CommandBuffer &cmd, const vk::Image &scImage){
+    vk::ImageMemoryBarrier2 barrier = {
+        .srcStageMask       = vk::PipelineStageFlagBits2::eColorAttachmentOutput, 
+        .srcAccessMask      = {},
+        .dstStageMask       = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .dstAccessMask      = vk::AccessFlagBits2::eColorAttachmentWrite,
+        .oldLayout          = vk::ImageLayout::eUndefined,
+        .newLayout          = vk::ImageLayout::eColorAttachmentOptimal,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .image              = scImage,
+        .subresourceRange   = {
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 1
+        }
+    };
+    cmd.pipelineBarrier2({
+        .dependencyFlags = {},
+        .imageMemoryBarrierCount = 1,
+        .pImageMemoryBarriers = &barrier
+    });
+}
+
+void RenderEngine::scImageTransitionPresent(vk::raii::CommandBuffer &cmd, const vk::Image &scImage){
+    vk::ImageMemoryBarrier2 barrier = {
+        .srcStageMask       = vk::PipelineStageFlagBits2::eColorAttachmentOutput, 
+        .srcAccessMask      = vk::AccessFlagBits2::eColorAttachmentWrite,
+        .dstStageMask       = vk::PipelineStageFlagBits2::eBottomOfPipe,
+        .dstAccessMask      = {},
+        .oldLayout          = vk::ImageLayout::eColorAttachmentOptimal,
+        .newLayout          = vk::ImageLayout::ePresentSrcKHR,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .image              = scImage,
+        .subresourceRange   = {
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 1
+        }
+    };
+    cmd.pipelineBarrier2({
+        .dependencyFlags = {},
+        .imageMemoryBarrierCount = 1,
+        .pImageMemoryBarriers = &barrier
+    });
+}
+
+
 
 }

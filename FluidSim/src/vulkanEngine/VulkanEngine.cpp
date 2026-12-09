@@ -6,7 +6,6 @@
 #include <VkBootstrap.h>
 
 #include "memory/Allocator.hpp"
-#include "vulkan/vulkan.hpp"
 
 
 namespace FluidSim {
@@ -59,10 +58,7 @@ void VulkanEngine::initVulkan() {
         vk::KHRSwapchainExtensionName,
         vk::KHRPushDescriptorExtensionName,
         // for VMA
-        vk::KHRDedicatedAllocationExtensionName,
-        vk::KHRBindMemory2ExtensionName,
         vk::EXTMemoryBudgetExtensionName,
-        vk::KHRBufferDeviceAddressExtensionName
     };
     auto res_pd = vkb::PhysicalDeviceSelector{vkbInstance}
         .set_surface(*mSurface)
@@ -98,7 +94,7 @@ void VulkanEngine::initVulkan() {
 void VulkanEngine::recreateSwapChain() {
     vkb::SwapchainBuilder swapchain_builder(
         *mPhysDevice, *mDevice, *mSurface);
-    if (mSwapChain != nullptr)
+    if (*mSwapChain)
         swapchain_builder.set_old_swapchain(*mSwapChain);
     auto swap_ret = swapchain_builder.build();
 
@@ -108,6 +104,18 @@ void VulkanEngine::recreateSwapChain() {
     auto vkbSwapChain = swap_ret.value();
     mSwapChain = vk::raii::SwapchainKHR(mDevice, vkbSwapChain);
 
+
+    // Swap Chain Images
+    mScImages.clear();
+    auto swap_image_ret = vkbSwapChain.get_images();
+    if (!swap_image_ret){
+        throw std::runtime_error(swap_image_ret.error().message());
+    }
+    for (auto& image : swap_image_ret.value()) {
+        mScImages.push_back(image);
+    }
+
+    // Swap Chain Image Views
     mScImageViews.clear();
     auto swap_imageview_ret = vkbSwapChain.get_image_views();
     if (!swap_imageview_ret){
@@ -119,6 +127,8 @@ void VulkanEngine::recreateSwapChain() {
 
     mScSurfaceFormat.format = static_cast<vk::Format>(vkbSwapChain.image_format);
     mScSurfaceFormat.colorSpace = static_cast<vk::ColorSpaceKHR>(vkbSwapChain.color_space);
+    
+    mScExtent = vkbSwapChain.extent;
 }
 
 void VulkanEngine::initAllocator() {

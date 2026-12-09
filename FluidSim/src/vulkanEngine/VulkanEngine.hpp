@@ -1,6 +1,7 @@
 #pragma once
 
 //#include <vulkan/vulkan.hpp>
+#include "vulkan/vulkan.hpp"
 #include <vulkan/vulkan_raii.hpp>
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
@@ -22,18 +23,22 @@ public:
     GLFWwindow* window() { return mWindow; }
     const vk::raii::Device& device() const  { return mDevice; }
     const vk::raii::SwapchainKHR& swapChain() const { return mSwapChain; }
+    const vk::Image& swapChainImage(uint32_t index) const { return mScImages[index]; }
+    const vk::ImageView& swapChainImageView(uint32_t index) const { return *mScImageViews[index]; }
     const vk::raii::Queue& graphicsQueue() const { return mGraphicsQueue; }
     const vk::raii::Queue& computeQueue() const { return mComputeQueue; }
     const Allocator& allocator() const { return mAllocator; }
 
-    uint32_t frameIndex() { return mFrameIndex; }
+    vk::Extent2D extent() const { return mScExtent; }
+    uint32_t frameIndex() const { return mFrameIndex; }
+    vk::SurfaceFormatKHR swapChainFormat() const { return mScSurfaceFormat; }
 
     // public values
     const uint32_t MAX_FRAMES_IN_FLIGHT = 3;
 
     // Other helper functions
     size_t swapChainSize() { return mScImageViews.size(); }
-    void increaseFrameIndex() { mFrameIndex = (mFrameIndex + 1) % MAX_FRAMES_IN_FLIGHT; }
+    void increaseFrameIndex() const { mFrameIndex = (mFrameIndex + 1) % MAX_FRAMES_IN_FLIGHT; }
 
     void drawFrame();
 
@@ -45,7 +50,7 @@ private:
     void recreateSwapChain();
     void initSyncObjects();
 
-    uint32_t mFrameIndex = 0;
+    mutable uint32_t mFrameIndex = 0;
 
     vk::raii::Context mContext;
     vk::raii::Instance mInstance = nullptr;
@@ -59,6 +64,7 @@ private:
     vk::raii::SwapchainKHR mSwapChain = nullptr;
     vk::SurfaceFormatKHR mScSurfaceFormat;
     vk::Extent2D    mScExtent;
+    std::vector<vk::Image> mScImages;
     std::vector<vk::raii::ImageView> mScImageViews;
 
     

@@ -32,6 +32,7 @@ add_executable(FluidSim
     src/renderEngine/RenderStage.cpp
     src/memory/Allocator.cpp
     src/memory/Buffer.cpp
+    src/memory/Image.cpp
     src/memory/vk_mem_alloc.cpp
 )
 
@@ -57,7 +58,6 @@ function(add_slang_shader_target TARGET)
                 -fvk-use-entrypoint-name
                 -entry vertMain
                 -entry fragMain
-                -entry shadowMain
                 -o "${SHADER_OUTPUT}"
 
         DEPENDS ${SHADER_SOURCES}
@@ -71,25 +71,26 @@ function(add_slang_shader_target TARGET)
 endfunction()
 
 set(SHADER_SLANG_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/shader.slang"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/shader.slang"
 )
 
 add_slang_shader_target(Shaders
     SOURCES ${SHADER_SLANG_SOURCES}
 )
 
-# add_dependencies(FluidSim Shaders)
+add_dependencies(FluidSim Shaders)
 
 target_include_directories(FluidSim PRIVATE src)
 
 target_link_libraries(FluidSim PRIVATE
-    vk-bootstrap::vk-bootstrap
     Vulkan::Vulkan
+    vk-bootstrap::vk-bootstrap
     glfw
     glm::glm
 )
 
 target_precompile_headers(FluidSim PRIVATE
+    <vulkan/vulkan_core.h>
     <vulkan/vulkan.hpp>
     <vulkan/vulkan_raii.hpp>
     <glm/glm.hpp>

@@ -4,6 +4,7 @@
 #include "vulkanEngine/VulkanEngine.hpp"
 
 #include "memory/Buffer.hpp"
+#include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
 
@@ -17,6 +18,9 @@ private:
     void initCommandBuffers();
     void initSyncObjects();
     void initBuffers();
+
+    void scImageTransitionDraw(vk::raii::CommandBuffer& cmd, const vk::Image &scImage);
+    void scImageTransitionPresent(vk::raii::CommandBuffer& cmd, const vk::Image &scImage);
 
     VulkanEngine& vulkan;
     const uint32_t MAX_FRAMES_IN_FLIGHT;

@@ -1,6 +1,8 @@
 #include "Allocator.hpp"
 
 #include "vk_mem_alloc.h"
+#include <vulkan/vulkan.hpp>
+#include <vulkan/vulkan_core.h>
 #include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
