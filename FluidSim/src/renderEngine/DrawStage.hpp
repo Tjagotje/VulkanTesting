@@ -24,7 +24,6 @@ private:
     void transitionSwapChainWrite();
     void transitionSwapChainPresent();
 
-    Image colorImage;
     Image depthImage;
 
     uint32_t sphere_count;

@@ -38,28 +38,17 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32
         vk::ImageAspectFlagBits::eDepth
     );
 
-    colorImage.transition_layout(
-        cmd,
-        vk::ImageLayout::eUndefined,
-        vk::ImageLayout::eColorAttachmentOptimal,
-        vk::AccessFlagBits2::eColorAttachmentWrite,
-        vk::AccessFlagBits2::eColorAttachmentWrite,
-        vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-        vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-        vk::ImageAspectFlagBits::eColor
-    );
-
     vk::ClearValue  clearColor = vk::ClearColorValue(1.0f, 1.0f, 1.0f, 1.0f);
     vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
     vk::RenderingAttachmentInfo attachmentInfo{
-        .imageView          = colorImage.view(),                     
+        .imageView          = vulkan.swapChainImageView(imageIndex),                     
         .imageLayout        = vk::ImageLayout::eColorAttachmentOptimal,
-        .resolveMode        = vk::ResolveModeFlagBits::eAverage,
-        .resolveImageView   = vulkan.swapChainImageView(imageIndex),
-        .resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        //.resolveMode        = vk::ResolveModeFlagBits::eAverage,
+        //.resolveImageView   = vulkan.swapChainImageView(imageIndex),
+        //.resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
         .loadOp             = vk::AttachmentLoadOp::eClear,
-        .storeOp            = vk::AttachmentStoreOp::eDontCare,      
+        .storeOp            = vk::AttachmentStoreOp::eStore,      
         .clearValue         = clearColor
     };
 
@@ -143,37 +132,22 @@ void DrawStage::createImages() {
 
     vk::ImageCreateInfo imageInfo{
         .imageType = vk::ImageType::e2D,
-        .format = scFormat,
+        .format = vk::Format::eD32Sfloat,
         .extent = {scExtent.width, scExtent.height, 1},
         .mipLevels = 1,
         .arrayLayers = 1,
-        .samples = vk::SampleCountFlagBits::e4,
+        .samples = vk::SampleCountFlagBits::e1,
         .tiling = vk::ImageTiling::eOptimal,
-        .usage = vk::ImageUsageFlagBits::eColorAttachment,
+        .usage = vk::ImageUsageFlagBits::eDepthStencilAttachment,
         .sharingMode = vk::SharingMode::eExclusive,
         .initialLayout = vk::ImageLayout::eUndefined
     };
     
     vk::ImageViewCreateInfo viewInfo{
         .viewType       = vk::ImageViewType::e2D,
-        .format         = scFormat,
-        .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eColor, .levelCount =1, .layerCount = 1}
+        .format         = vk::Format::eD32Sfloat,
+        .subresourceRange = {.aspectMask = vk::ImageAspectFlagBits::eDepth, .levelCount =1, .layerCount = 1}
     };
-
-    colorImage = Image(
-        &vulkan.allocator(),
-        vulkan.device(),
-        imageInfo,
-        viewInfo
-    );
-
-    std::cout << "Got color Image!" << std::endl;
-
-    imageInfo.format = vk::Format::eD32Sfloat;
-    imageInfo.usage       = vk::ImageUsageFlagBits::eDepthStencilAttachment;
-    
-    viewInfo.format = vk::Format::eD32Sfloat;
-    viewInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eDepth;
 
     depthImage = Image(&vulkan.allocator(), vulkan.device(), imageInfo, viewInfo);
 
@@ -184,7 +158,7 @@ void DrawStage::createPipeline() {
     // Shaders
     vk::raii::ShaderModule shaderModule = readShader(
         vulkan.device(),
-        "shaders/slang.spv"
+        "src/shaders/sphereShader.spv"
     );
 
     vk::PipelineShaderStageCreateInfo shaderStages[] = {
@@ -235,9 +209,9 @@ void DrawStage::createPipeline() {
 
     // Multisampling turned On
     vk::PipelineMultisampleStateCreateInfo multisampling{
-        .rasterizationSamples = vk::SampleCountFlagBits::e4,
+        .rasterizationSamples = vk::SampleCountFlagBits::e1,
         .sampleShadingEnable = vk::False,
-        .alphaToCoverageEnable = vk::True
+        .alphaToCoverageEnable = vk::False
     };
 
     // No color blending

@@ -1,6 +1,7 @@
 #include "RenderEngine.hpp"
 #include "memory/Buffer.hpp"
 #include "renderEngine/DrawStage.hpp"
+#include "renderEngine/ComputeStage.hpp"
 #include "vulkan/vulkan.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
 
@@ -24,7 +25,15 @@ RenderEngine::RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count)
     initSyncObjects();
     initBuffers();
 
-    renderStages.push_back(std::make_unique<DrawStage>(vulkan, spherePos, sphereVel, sphere_count));
+    renderStages.push_back(
+        std::make_unique<DrawStage>(
+            vulkan, spherePos, sphereVel, sphere_count)
+    );
+
+    renderStages.push_back(
+        std::make_unique<ComputeStage>(
+            vulkan, spherePos, sphereVel, sphere_count)
+    );
 
     std::cout << "RenderEngine init succesfull!" << std::endl;
 }
@@ -146,6 +155,9 @@ void RenderEngine::initBuffers() {
 
     for (auto& p : hostSpherePos)
         p = glm::vec4(dist(rng), dist(rng), dist(rng), 1.0f);
+
+    for (auto& v : hostSphereVel)
+        v = glm::vec4( 0.1f, 0.1f, 0.0f, 0.0f );
 
     const auto bufferUsage = 
         vk::BufferUsageFlagBits::eStorageBuffer

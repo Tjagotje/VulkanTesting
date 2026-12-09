@@ -30,6 +30,7 @@ add_executable(FluidSim
     src/renderEngine/RenderEngine.cpp
     src/renderEngine/DrawStage.cpp
     src/renderEngine/RenderStage.cpp
+    src/renderEngine/ComputeStage.cpp
     src/memory/Allocator.cpp
     src/memory/Buffer.cpp
     src/memory/Image.cpp
@@ -38,47 +39,69 @@ add_executable(FluidSim
 
 
 function(add_slang_shader_target TARGET)
-    cmake_parse_arguments(SHADER "" "" "SOURCES" ${ARGN})
+    cmake_parse_arguments(SHADER
+        ""                                  # options
+        "PROFILE"                           # single-value args
+        "SOURCES;ENTRIES;FLAGS"             # multi-value args
+        ${ARGN})
 
-    set(SHADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
-    set(SHADER_OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/shaders/slang.spv")
-    set(SLANGC_EXECUTABLE "slangc")
+    if(NOT SHADER_SOURCES)
+        message(FATAL_ERROR "add_slang_shader_target(${TARGET}): SOURCES is required")
+    endif()
+    if(NOT SHADER_PROFILE)
+        set(SHADER_PROFILE spirv_1_4)
+    endif()
 
-    add_custom_command(
-        OUTPUT "${SHADER_OUTPUT}"
+    find_program(SLANGC_EXECUTABLE slangc REQUIRED)
 
-        COMMAND ${CMAKE_COMMAND} -E make_directory
-                "${CMAKE_CURRENT_SOURCE_DIR}/shaders"
+    # Build "-entry a -entry b ..." from the list
+    set(ENTRY_ARGS "")
+    foreach(entry IN LISTS SHADER_ENTRIES)
+        list(APPEND ENTRY_ARGS -entry ${entry})
+    endforeach()
 
-        COMMAND "${SLANGC_EXECUTABLE}"
-                ${SHADER_SOURCES}
-                -target spirv
-                -profile spirv_1_4
-                -emit-spirv-directly
-                -fvk-use-entrypoint-name
-                -entry vertMain
-                -entry fragMain
-                -o "${SHADER_OUTPUT}"
+    set(ALL_OUTPUTS "")
+    foreach(src IN LISTS SHADER_SOURCES)
+        get_filename_component(src_abs  "${src}" ABSOLUTE)
+        get_filename_component(src_dir  "${src_abs}" DIRECTORY)
+        get_filename_component(src_name "${src_abs}" NAME_WE)
 
-        DEPENDS ${SHADER_SOURCES}
-        COMMENT "Compiling Slang shaders"
-        VERBATIM
-    )
+        set(out "${src_dir}/${src_name}.spv")   # same folder as the input
 
-    add_custom_target(${TARGET}
-        DEPENDS "${SHADER_OUTPUT}"
-    )
+        add_custom_command(
+            OUTPUT "${out}"
+            COMMAND "${SLANGC_EXECUTABLE}"
+                    "${src_abs}"
+                    -target spirv
+                    -profile ${SHADER_PROFILE}
+                    -emit-spirv-directly
+                    -fvk-use-entrypoint-name
+                    ${ENTRY_ARGS}
+                    ${SHADER_FLAGS}
+                    -o "${out}"
+            DEPENDS "${src_abs}"
+            COMMENT "Slang: ${src_name}.slang -> ${src_name}.spv"
+            VERBATIM
+        )
+        list(APPEND ALL_OUTPUTS "${out}")
+    endforeach()
+
+    add_custom_target(${TARGET} DEPENDS ${ALL_OUTPUTS})
 endfunction()
 
-set(SHADER_SLANG_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/shader.slang"
+add_slang_shader_target(SphereShader
+    SOURCES src/shaders/sphereShader.slang
+    ENTRIES vertMain fragMain
+    FLAGS -matrix-layout-column-major
 )
+add_dependencies(FluidSim SphereShader)
 
-add_slang_shader_target(Shaders
-    SOURCES ${SHADER_SLANG_SOURCES}
+add_slang_shader_target(ComputeShader
+    SOURCES src/shaders/computeShader.slang
+    ENTRIES computeMain
+    FLAGS -matrix-layout-column-major
 )
-
-add_dependencies(FluidSim Shaders)
+add_dependencies(FluidSim ComputeShader)
 
 target_include_directories(FluidSim PRIVATE src)
 
