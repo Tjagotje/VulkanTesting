@@ -1,6 +1,7 @@
 #include "ComputeStage.hpp"
 #include "renderEngine/RenderStage.hpp"
 #include "vulkan/vulkan.hpp"
+#include <cstdint>
 #include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
@@ -13,9 +14,18 @@ ComputeStage::ComputeStage(
   , MAX_FRAMES_IN_FLIGHT(MAX_FRAMES_IN_FLIGHT)
 {
     createDescriptorSetLayout();
-    createPosPipeline();
-    createAccPipeline();
+
+    shaderModule = readShader(
+        vulkan.device(),
+        "src/shaders/computeShader.spv"
+    );
+
+    std::tie(posPipeline, posPipelineLayout) = createPipeline("computePos");
+    std::tie(accPipeline, accPipelineLayout) = createPipeline("computeAcc");
 }
+
+
+const uint32_t ROUNDS = 3;
 
 void ComputeStage::record(
     vk::raii::CommandBuffer &cmd,
@@ -27,7 +37,7 @@ void ComputeStage::record(
     // https://docs.vulkan.org/tutorial/latest/11_Compute_Shader.html
 
     //float dt = delta_frame * 0.2;
-    float dt = 1.0f/1805;
+    float dt = 0.001f / ROUNDS;
     PushData pd = {
         .spherePos = simData.spherePos[frameIndex].address(vulkan.device()),
         .sphereVel = simData.sphereVel[frameIndex].address(vulkan.device()),
@@ -35,48 +45,73 @@ void ComputeStage::record(
         .sphere_count = simData.sphere_count
     };
 
-    writeDescriptorSets(cmd, frameIndex);
-
+    uint32_t nextFrameIndex = (frameIndex + MAX_FRAMES_IN_FLIGHT - 1) % MAX_FRAMES_IN_FLIGHT;
     uint32_t dispatchCount = (simData.sphere_count + 63) / 64;
 
-    // Pos pipeline
+    uint32_t prevIndex = frameIndex;
+    uint32_t nextIndex = MAX_FRAMES_IN_FLIGHT; // tempA
 
-    cmd.bindPipeline(vk::PipelineBindPoint::eCompute, posPipeline);
 
-    cmd.pushConstants<PushData>(
-        *posPipelineLayout,
-        vk::ShaderStageFlagBits::eCompute,
-        0,
-        pd
-    );
+    for(auto round = 0; round < ROUNDS; ++round){
+        writeDescriptorSets(cmd, prevIndex, nextIndex);
 
-    cmd.dispatch(dispatchCount, 1, 1);
+        // Pos pipeline
+        cmd.bindPipeline(vk::PipelineBindPoint::eCompute, posPipeline);
 
-    // Sync 
-    cmd.pipelineBarrier(
-        vk::PipelineStageFlagBits::eComputeShader,
-        vk::PipelineStageFlagBits::eComputeShader,
-        {},
-        vk::MemoryBarrier{
-            .srcAccessMask = vk::AccessFlagBits::eShaderWrite,
-            .dstAccessMask = vk::AccessFlagBits::eShaderRead
-        },
-        nullptr,
-        nullptr
-    );
+        cmd.pushConstants<PushData>(
+            *posPipelineLayout,
+            vk::ShaderStageFlagBits::eCompute,
+            0,
+            pd
+        );
 
-    // Acc pipeline
+        cmd.dispatch(dispatchCount, 1, 1);
 
-    cmd.bindPipeline(vk::PipelineBindPoint::eCompute, accPipeline);
+        // Sync 
+        cmd.pipelineBarrier(
+            vk::PipelineStageFlagBits::eComputeShader,
+            vk::PipelineStageFlagBits::eComputeShader,
+            {},
+            vk::MemoryBarrier{
+                .srcAccessMask = vk::AccessFlagBits::eShaderWrite,
+                .dstAccessMask = vk::AccessFlagBits::eShaderRead
+            },
+            nullptr,
+            nullptr
+        );
 
-    cmd.pushConstants<PushData>(
-        *accPipelineLayout,
-        vk::ShaderStageFlagBits::eCompute,
-        0,
-        pd
-    );
+        // Acc pipeline
+        cmd.bindPipeline(vk::PipelineBindPoint::eCompute, accPipeline);
 
-    cmd.dispatch(dispatchCount, 1, 1);
+        cmd.pushConstants<PushData>(
+            *accPipelineLayout,
+            vk::ShaderStageFlagBits::eCompute,
+            0,
+            pd
+        );
+
+        cmd.dispatch(dispatchCount, 1, 1);
+
+        // Sync 
+        cmd.pipelineBarrier(
+            vk::PipelineStageFlagBits::eComputeShader,
+            vk::PipelineStageFlagBits::eComputeShader,
+            {},
+            vk::MemoryBarrier{
+                .srcAccessMask = vk::AccessFlagBits::eShaderWrite,
+                .dstAccessMask = vk::AccessFlagBits::eShaderRead
+            },
+            nullptr,
+            nullptr
+        );
+
+        prevIndex = nextIndex;
+        if (round == ROUNDS - 2){
+            nextIndex = nextFrameIndex;
+        } else {
+            nextIndex = MAX_FRAMES_IN_FLIGHT + (round % 2); //alternate tempA & tempB;
+        }
+    }
 }
 
 void ComputeStage::createDescriptorSetLayout() {
@@ -106,19 +141,18 @@ void ComputeStage::createDescriptorSetLayout() {
 
 void ComputeStage::writeDescriptorSets(
     vk::raii::CommandBuffer &cmd,
-    uint32_t frameIndex
+    uint32_t prevIndex,
+    uint32_t nextIndex
 ) {
-    uint32_t prevIndex = (frameIndex + MAX_FRAMES_IN_FLIGHT - 1) % MAX_FRAMES_IN_FLIGHT;
-
     constexpr uint32_t BUFFER_COUNT = 6;
 
     vk::Buffer buffers[BUFFER_COUNT] = {
         simData.spherePos[prevIndex].handle(),
-        simData.spherePos[frameIndex].handle(),
+        simData.spherePos[nextIndex].handle(),
         simData.sphereVel[prevIndex].handle(),
-        simData.sphereVel[frameIndex].handle(),
+        simData.sphereVel[nextIndex].handle(),
         simData.sphereAcc[prevIndex].handle(),
-        simData.sphereAcc[frameIndex].handle()
+        simData.sphereAcc[nextIndex].handle()
     };
 
     for(uint32_t i = 0; i < BUFFER_COUNT; i++){
@@ -153,12 +187,45 @@ void ComputeStage::writeDescriptorSets(
 
 }
 
+std::pair<vk::raii::Pipeline, vk::raii::PipelineLayout> ComputeStage::createPipeline(
+    const char* shaderFunction
+) {
+    vk::PipelineShaderStageCreateInfo shaderStage{
+        .stage = vk::ShaderStageFlagBits::eCompute,
+        .module = shaderModule,
+        .pName = shaderFunction
+    };
+
+    vk::PushConstantRange pushRange{
+        .stageFlags = vk::ShaderStageFlagBits::eCompute,
+        .offset     = 0,
+        .size       = sizeof(PushData)
+    };
+
+    vk::PipelineLayoutCreateInfo pipelineLayoutInfo{
+        .setLayoutCount         = 1,
+        .pSetLayouts            = &*descriptorSetLayout,
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges    = &pushRange
+    };
+
+    auto pipelineLayout = vk::raii::PipelineLayout(vulkan.device(), pipelineLayoutInfo);
+
+    vk::ComputePipelineCreateInfo createInfo {
+        .stage = shaderStage,
+        .layout = posPipelineLayout
+    };
+
+    auto pipeline = vk::raii::Pipeline(
+        vulkan.device().createComputePipeline(nullptr, createInfo)
+    );
+
+    return {std::move(pipeline), std::move(pipelineLayout)};
+}
+
+
 void ComputeStage::createPosPipeline() {
     // Compute shader
-    vk::raii::ShaderModule shaderModule = readShader(
-        vulkan.device(),
-        "src/shaders/computeShader.spv"
-    );
 
     vk::PipelineShaderStageCreateInfo shaderStage{
         .stage = vk::ShaderStageFlagBits::eCompute,
@@ -196,11 +263,6 @@ void ComputeStage::createPosPipeline() {
 
 
 void ComputeStage::createAccPipeline() {
-    // Compute shader
-    vk::raii::ShaderModule shaderModule = readShader(
-        vulkan.device(),
-        "src/shaders/computeShader.spv"
-    );
 
     vk::PipelineShaderStageCreateInfo shaderStage{
         .stage = vk::ShaderStageFlagBits::eCompute,

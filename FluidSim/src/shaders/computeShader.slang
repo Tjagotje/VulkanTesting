@@ -6,10 +6,10 @@ struct PushData {
 };
 
 // static const float R = 0.015;
-static const float G = 2.0;
-static const float f0 = 2.0;
+static const float G = 100.0;
+static const float f0 = 15.0;
 
-static const float sigma = 0.15;
+static const float sigma = 0.04;
 static const float S6 = (sigma*sigma*sigma) * (sigma*sigma*sigma);
 static const float S12 = S6 * S6;
 
@@ -49,7 +49,7 @@ void computePos(uint3 threadId : SV_DispatchThreadID) {
 
     // check bounce
     bool3 outside = abs(newPos.xyz) > 1.0;
-    newPos.xyz += 2 * outside * ( sign(newPos.xyz) - newPos.xyz );
+    newPos.xyz += select(outside, 2*(sign(newPos.xyz) - newPos.xyz), 0.0);
 
     nextPos[id].xyz = newPos;
 }
@@ -69,6 +69,7 @@ void computeAcc(uint3 threadId : SV_DispatchThreadID){
     float3 acc = prevAcc[id].xyz;
 
     float3 newAcc = float3(0.0, 0.0, -G);
+    newAcc -= dt * vel;
     for (uint i = 0; i < pd.sphere_count - 1; i++){
         uint j = i + (i >= id);
         float3 dr = pos.xyz - nextPos[j].xyz;
@@ -85,7 +86,7 @@ void computeAcc(uint3 threadId : SV_DispatchThreadID){
     float3 newVel = vel + 0.5 * (acc + newAcc) * dt;
     // bounce
     bool3 outside = abs(oldPos + vel * dt + 0.5 * acc * dt * dt) > 1.0;
-    newVel -= outside * 1.9 *  newVel;
+    newVel -= select(outside, 1.5 *  newVel, 0.0);
     
     nextVel[id].xyz = newVel;
 

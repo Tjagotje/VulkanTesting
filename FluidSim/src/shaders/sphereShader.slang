@@ -5,7 +5,7 @@ struct PushData {
     float4* sphereVel;
 };
 
-static const float R = 0.03;
+static const float R = 0.02;
 static const float RR = R * R;
 static const float invR = 1 / R;
 
@@ -14,6 +14,7 @@ static const float invR = 1 / R;
 struct VSOut {
     float4 pos : SV_Position;
     float3 viewPos : VIEWPOS;
+    nointerpolation float E;
     nointerpolation float3 center : CENTER;
 };
 
@@ -35,6 +36,7 @@ VSOut vertMain(uint vid : SV_VertexID, uint iid : SV_InstanceID)
     o.pos       = mul(pd.proj, float4(p, 1.0));
     o.viewPos   = p;
     o.center    = c;
+    o.E = dot(pd.sphereVel[iid], pd.sphereVel[iid]);
     return o;
 }
 
@@ -64,6 +66,7 @@ FSOut fragMain(VSOut in){
     FSOut o;
     //o.depth = clip.z / clip.w;
     float ndl = saturate(dot(normal, ndl_vec));
-    o.color = float4(float3(0.2, 0.5, 1.0) * (0.15 + 0.85 * ndl), alpha);
+    float3 c = lerp(float3(0.2, 0.5, 1.0), float3(0.8, 0.3, 0.1), 0.01 * in.E);
+    o.color = float4(c * (0.15 + 0.85 * ndl), alpha);
     return o;
 }

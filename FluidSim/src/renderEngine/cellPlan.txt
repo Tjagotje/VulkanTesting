@@ -1,0 +1,5 @@
+We fix N uint
+Divide each dimension into N (so N^3 cells)
+
+Crazy parallel radix sort ???
+move data around
