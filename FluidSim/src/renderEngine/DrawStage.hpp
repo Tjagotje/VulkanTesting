@@ -1,20 +1,25 @@
 #pragma once
 
 #include "RenderStage.hpp"
+#include "renderEngine/SimulationData.hpp"
 #include "vulkan/vulkan.hpp"
 #include "memory/Image.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
+#include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
 
 class DrawStage : public RenderStage {
 public:
     DrawStage(const VulkanEngine& vulkan,
-        const std::vector<Buffer>& spherePos,
-        const std::vector<Buffer>& sphereVel,
-        uint32_t sphereCount
+        const SimulationData& simData
     );
-    void record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32_t frameIndex) override;
+    void record(
+        vk::raii::CommandBuffer &cmd,
+        uint32_t imageIndex,
+        uint32_t frameIndex,
+        float delta_frame
+    ) override;
     void resize(vk::Extent2D ext) override;
 private:
     void createDescriptorSetLayout();
@@ -25,11 +30,10 @@ private:
     void transitionSwapChainPresent();
 
     Image depthImage;
-
-    uint32_t sphere_count;
-
-    const std::vector<Buffer>& spherePos;
-    const std::vector<Buffer>& sphereVel;
+    
+    vk::raii::DescriptorSetLayout descriptorSetLayout = nullptr;
+    vk::raii::Pipeline pipeline = nullptr;
+    vk::raii::PipelineLayout pipelineLayout = nullptr;
 
     struct PushData {
         glm::mat4 view;

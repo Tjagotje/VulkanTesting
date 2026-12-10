@@ -1,4 +1,5 @@
 #include "DrawStage.hpp"
+#include "renderEngine/SimulationData.hpp"
 #include "vulkan/vulkan.hpp"
 #include <vulkan/vulkan_raii.hpp>
 #include <iostream>
@@ -15,17 +16,20 @@ namespace FluidSim {
 
 DrawStage::DrawStage(
     const VulkanEngine& vulkan,
-    const std::vector<Buffer>& spherePos,
-    const std::vector<Buffer>& sphereVel,
-    uint32_t sphere_count
-) : RenderStage(vulkan), spherePos(spherePos), sphereVel(sphereVel), sphere_count(sphere_count)
+    const SimulationData& simData
+) : RenderStage(vulkan, simData)
 {
     createDescriptorSetLayout();
     createPipeline();
     createImages();
 }
 
-void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32_t frameIndex) {
+void DrawStage::record(
+    vk::raii::CommandBuffer &cmd,
+    uint32_t imageIndex,
+    uint32_t frameIndex,
+    float delta_frame
+) {
 
     depthImage.transition_layout(
         cmd,
@@ -88,7 +92,7 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32
         0.1f, 40.0f
     );
     glm::mat4 view = glm::lookAt(
-        glm::vec3(4.0f, 4.0f, 4.0f),
+        glm::vec3(5.0f, 1.0f, 1.0f),
         glm::vec3(0.0f), 
         glm::vec3(0.0f, 0.0f, 1.0f)
     );
@@ -96,8 +100,8 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32
     PushData pd = {
         .view = view,
         .proj = proj,
-        .spherePos = spherePos[frameIndex].address(vulkan.device()),
-        .sphereVel = sphereVel[frameIndex].address(vulkan.device())
+        .spherePos = simData.spherePos[frameIndex].address(vulkan.device()),
+        .sphereVel = simData.sphereVel[frameIndex].address(vulkan.device())
     };
 
     cmd.pushConstants<PushData>(
@@ -107,7 +111,7 @@ void DrawStage::record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32
         pd
     );
 
-    cmd.draw(4, sphere_count, 0, 0);
+    cmd.draw(4, simData.sphere_count, 0, 0);
 
     cmd.endRendering();
 

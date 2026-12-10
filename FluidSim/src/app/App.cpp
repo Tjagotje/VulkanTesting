@@ -7,7 +7,8 @@
 #include <chrono>
 #include <thread>
 
-const uint32_t sphere_count = 100000;
+const uint32_t sphere_count = 10000;
+float delta_frame = 0.01;
 
 namespace FluidSim {
 
@@ -34,7 +35,7 @@ void App::run() {
             break;
         }
 
-        renderEngine.drawFrame(vulkanEngine.frameIndex());
+        renderEngine.drawFrame(vulkanEngine.frameIndex(), delta_frame);
         vulkanEngine.increaseFrameIndex();
 
         frameCount++;
@@ -42,12 +43,13 @@ void App::run() {
 
         //std::this_thread::sleep_for(std::chrono::milliseconds(3));
 
-        if ((frameCount % 300) == 0) {
+        if ((frameCount % 50) == 0) {
             auto now = clock::now();
             std::chrono::duration<double> elapsed = now - lastFrameTime;
-            double fps = 300 / elapsed.count();
+            delta_frame = elapsed.count() / 50;
             lastFrameTime = now;
 
+            float fps = 1 / delta_frame;
             std::cout << "FPS = " << fps << std::endl;
 
             std::string title = "Rendering "

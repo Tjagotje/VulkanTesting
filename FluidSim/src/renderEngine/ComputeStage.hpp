@@ -2,27 +2,41 @@
 
 #include "RenderStage.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
-#include "memory/Buffer.hpp"
+#include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
 
 class ComputeStage : public RenderStage {
 public:
     ComputeStage(const VulkanEngine& vulkan,
-        const std::vector<Buffer>& spherePos,
-        const std::vector<Buffer>& sphereVel,
-        uint32_t sphereCount
+        const SimulationData& simData,
+        uint32_t MAX_FRAMES_IN_FLIGHT
     );
-    void record(vk::raii::CommandBuffer &cmd, uint32_t imageIndex, uint32_t frameIndex) override;
+    void record(
+        vk::raii::CommandBuffer &cmd,
+        uint32_t imageIndex,
+        uint32_t frameIndex,
+        float delta_frame
+    ) override;
     void resize(vk::Extent2D ext) override {};
 private:
     void createDescriptorSetLayout();
-    void createPipeline();
+    void createPosPipeline();
+    void createAccPipeline();
+    void createSemaphores();
+    void writeDescriptorSets(vk::raii::CommandBuffer &cmd, uint32_t frameIndex);
 
-    uint32_t sphere_count;
+    uint32_t MAX_FRAMES_IN_FLIGHT;
 
-    const std::vector<Buffer>& spherePos;
-    const std::vector<Buffer>& sphereVel;  
+    vk::raii::DescriptorSetLayout descriptorSetLayout = nullptr;
+
+    vk::raii::PipelineLayout posPipelineLayout = nullptr;
+    vk::raii::Pipeline posPipeline = nullptr;
+
+    vk::raii::PipelineLayout accPipelineLayout = nullptr;
+    vk::raii::Pipeline accPipeline = nullptr;
+
+    std::vector<vk::raii::Semaphore> computeSemaphores;
 
     struct PushData {
         vk::DeviceAddress spherePos;

@@ -98,7 +98,7 @@ add_dependencies(FluidSim SphereShader)
 
 add_slang_shader_target(ComputeShader
     SOURCES src/shaders/computeShader.slang
-    ENTRIES computeMain
+    ENTRIES computePos computeAcc
     FLAGS -matrix-layout-column-major
 )
 add_dependencies(FluidSim ComputeShader)

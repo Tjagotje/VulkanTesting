@@ -17,22 +17,24 @@
 namespace FluidSim {
 
 RenderEngine::RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count) 
-    : vulkan(vulkan), 
-      sphere_count(sphere_count),
+    : vulkan(vulkan),
       MAX_FRAMES_IN_FLIGHT(vulkan.MAX_FRAMES_IN_FLIGHT)
 {
+    simData.sphere_count = sphere_count;
+    
     initCommandBuffers();
     initSyncObjects();
     initBuffers();
 
     renderStages.push_back(
         std::make_unique<DrawStage>(
-            vulkan, spherePos, sphereVel, sphere_count)
+            vulkan, simData)
     );
 
     renderStages.push_back(
         std::make_unique<ComputeStage>(
-            vulkan, spherePos, sphereVel, sphere_count)
+            vulkan, simData, MAX_FRAMES_IN_FLIGHT
+        )
     );
 
     std::cout << "RenderEngine init succesfull!" << std::endl;
@@ -81,7 +83,7 @@ void RenderEngine::initSyncObjects(){
     }
 }
 
-void RenderEngine::drawFrame(uint32_t frameIndex){
+void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     auto &device = vulkan.device();
 
     // Wait for frame to finish presenting
@@ -107,7 +109,7 @@ void RenderEngine::drawFrame(uint32_t frameIndex){
     
 
     for(auto& stage : renderStages) {
-        stage->record(cmd, imageIndex, frameIndex);
+        stage->record(cmd, imageIndex, frameIndex, delta_frame);
     }
 
     scImageTransitionPresent(cmd, scImage);
@@ -145,19 +147,34 @@ void RenderEngine::drawFrame(uint32_t frameIndex){
 }
 
 void RenderEngine::initBuffers() {
+    uint32_t sphere_count = simData.sphere_count;
     vk::DeviceSize size = sizeof(glm::vec4) * sphere_count;
 
     std::vector<glm::vec4> hostSpherePos(sphere_count);
     std::vector<glm::vec4> hostSphereVel(sphere_count);
+    std::vector<glm::vec4> hostSphereAcc(sphere_count);
+
+    // Fill in uniform grid of spheres
+
+    uint32_t side = static_cast<uint32_t>(std::cbrt(static_cast<double>(sphere_count))) + 1;
+    uint32_t layer = side * side;
+    float dr = 2.0 / (side - 1);
+    for(uint32_t i = 0; i < sphere_count; i++){
+        float x = static_cast<float>(i % side) * dr  - 1.0f;
+        float y = static_cast<float>((i % layer) / side) * dr - 1.0f;
+        float z = static_cast<float>(i / layer) * dr - 1.0f;
+
+        hostSpherePos[i] = glm::vec4(x,y,z,1.0);
+    }
+
+
+    // Give random tiny velocities to start
 
     std::mt19937 rng{std::random_device{}()};
-    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
-
-    for (auto& p : hostSpherePos)
-        p = glm::vec4(dist(rng), dist(rng), dist(rng), 1.0f);
+    std::uniform_real_distribution<float> dist(-0.001f, 0.001f);
 
     for (auto& v : hostSphereVel)
-        v = glm::vec4( 0.1f, 0.1f, 0.0f, 0.0f );
+        v = glm::vec4( dist(rng), dist(rng), 0.0f, 0.0f );
 
     const auto bufferUsage = 
         vk::BufferUsageFlagBits::eStorageBuffer
@@ -165,28 +182,42 @@ void RenderEngine::initBuffers() {
         | vk::BufferUsageFlagBits::eShaderDeviceAddress;
 
     for(auto frameIndex = 0; frameIndex < MAX_FRAMES_IN_FLIGHT; ++frameIndex){
-        spherePos.emplace_back(
+        simData.spherePos.emplace_back(
             &vulkan.allocator(),
             size,
             bufferUsage,
             BufferType::Storage
         );
-        spherePos.back().copyMemoryStaged(
+        simData.spherePos.back().copyMemoryStaged(
             hostSpherePos.data(),
             size,
             graphicsCommandPool,
             vulkan.device(),
             vulkan.graphicsQueue());
 
-        sphereVel.emplace_back(
+        simData.sphereVel.emplace_back(
             &vulkan.allocator(),
             size,
             bufferUsage,
             BufferType::Storage
         );
 
-        sphereVel.back().copyMemoryStaged(
+        simData.sphereVel.back().copyMemoryStaged(
             hostSphereVel.data(),
+            size,
+            graphicsCommandPool,
+            vulkan.device(),
+            vulkan.graphicsQueue());
+
+        simData.sphereAcc.emplace_back(
+            &vulkan.allocator(),
+            size,
+            bufferUsage,
+            BufferType::Storage
+        );
+
+        simData.sphereAcc.back().copyMemoryStaged(
+            hostSphereAcc.data(),
             size,
             graphicsCommandPool,
             vulkan.device(),
