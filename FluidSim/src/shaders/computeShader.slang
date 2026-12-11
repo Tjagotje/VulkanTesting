@@ -1,13 +1,11 @@
 struct PushData {
-    float4* spherePos;
-    float4* sphereVel;
     float dt;
     uint sphere_count;
 };
 
 // static const float R = 0.015;
 static const float G = 100.0;
-static const float f0 = 15.0;
+static const float f0 = 9.0;
 
 static const float sigma = 0.06;
 static const float S6 = (sigma*sigma*sigma) * (sigma*sigma*sigma);
@@ -67,6 +65,8 @@ void computeAcc(uint3 threadId : SV_DispatchThreadID){
     float3 pos = nextPos[id].xyz;
     float3 vel = prevVel[id].xyz;
     float3 acc = prevAcc[id].xyz;
+
+    // (2)
 
     float3 newAcc = float3(0.0, 0.0, -G);
     newAcc -= dt * vel;

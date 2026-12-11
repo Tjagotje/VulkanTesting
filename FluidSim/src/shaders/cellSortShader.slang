@@ -3,11 +3,13 @@
 #define NUM_GROUPS ((L + GROUPSIZE - 1)/GROUPSIZE)
 #define L 20000
 
+[[vk::binding(0,0)]] RWStructuredBuffer<uint> cells; // L
+[[vk::binding(1,0)]] RWStructuredBuffer<uint> histogram; // NUM_BUCKETS * NUM_GROUPS
+[[vk::binding(2,0)]] RWStructuredBuffer<uint> offsets; // NUM_BUCKETS * NUM_GROUPS
+[[vk::binding(3,0)]] RWStructuredBuffer<uint> sortedIndices; // L
 
-StructuredBuffer<uint> keys;
-RWStructuredBuffer<uint> histogram; // TODO
-RWStructuredBuffer<uint> offsets; // TODO
-RWStructuredBuffer<uint> sortedIndices;
+[[vk::binding(4,0)]] RWStructuredBuffer<float4> inBufs[3]; // pos, vel, acc
+[[vk::binding(5,0)]] RWStructuredBuffer<float4> outBufs[3];
 
 
 groupshared uint localHist[NUM_BUCKETS];
@@ -71,7 +73,7 @@ void scatter(
     GroupMemoryBarrierWithGroupSync();
 
     if (i < L) {
-        uint key = keys[i];
+        uint key = cells[i];
 
         // Obtain unique position within this group's bucket
         uint rank;
@@ -84,4 +86,17 @@ void scatter(
     }
 }
 
+[shader("compute")]
+[numthreads(GROUPSIZE, 3, 1)]
+void permute(uint3 threadID : SV_GroupThreadID, uint3 dispatchID : SV_DispatchThreadID)
+{
+    uint i = dispatchID.x;
+    if (i >= L) return;
+
+    uint j = threadID.y;
+
+    uint src = sortedIndices[i];
+
+    outBufs[j][i] = inBufs[j][i];
+}
 

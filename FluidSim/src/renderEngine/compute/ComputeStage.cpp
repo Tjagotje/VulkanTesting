@@ -1,6 +1,4 @@
 #include "ComputeStage.hpp"
-#include "renderEngine/RenderStage.hpp"
-#include "vulkan/vulkan.hpp"
 #include <cstdint>
 #include <vulkan/vulkan_raii.hpp>
 
@@ -39,8 +37,6 @@ void ComputeStage::record(
     //float dt = delta_frame * 0.2;
     float dt = 0.003f / ROUNDS;
     PushData pd = {
-        .spherePos = simData.spherePos[frameIndex].address(vulkan.device()),
-        .sphereVel = simData.sphereVel[frameIndex].address(vulkan.device()),
         .dt = dt,
         .sphere_count = simData.sphere_count
     };
@@ -223,86 +219,5 @@ std::pair<vk::raii::Pipeline, vk::raii::PipelineLayout> ComputeStage::createPipe
     return {std::move(pipeline), std::move(pipelineLayout)};
 }
 
-
-void ComputeStage::createPosPipeline() {
-    // Compute shader
-
-    vk::PipelineShaderStageCreateInfo shaderStage{
-        .stage = vk::ShaderStageFlagBits::eCompute,
-        .module = shaderModule,
-        .pName = "computePos"
-    };
-
-
-    // push constants & layout
-    vk::PushConstantRange pushRange{
-        .stageFlags = vk::ShaderStageFlagBits::eCompute,
-        .offset     = 0,
-        .size       = sizeof(PushData)
-    };
-
-    vk::PipelineLayoutCreateInfo pipelineLayoutInfo{
-        .setLayoutCount         = 1,
-        .pSetLayouts            = &*descriptorSetLayout,
-        .pushConstantRangeCount = 1,
-        .pPushConstantRanges    = &pushRange
-    };
-
-    posPipelineLayout = vk::raii::PipelineLayout(vulkan.device(), pipelineLayoutInfo);
-
-    vk::ComputePipelineCreateInfo createInfo {
-        .stage = shaderStage,
-        .layout = posPipelineLayout
-    };
-
-    posPipeline = vk::raii::Pipeline(
-        vulkan.device().createComputePipeline(nullptr, createInfo)
-    );
-
-}
-
-
-void ComputeStage::createAccPipeline() {
-
-    vk::PipelineShaderStageCreateInfo shaderStage{
-        .stage = vk::ShaderStageFlagBits::eCompute,
-        .module = shaderModule,
-        .pName = "computeAcc"
-    };
-
-
-    // push constants & layout
-    vk::PushConstantRange pushRange{
-        .stageFlags = vk::ShaderStageFlagBits::eCompute,
-        .offset     = 0,
-        .size       = sizeof(PushData)
-    };
-
-    vk::PipelineLayoutCreateInfo pipelineLayoutInfo{
-        .setLayoutCount         = 1,
-        .pSetLayouts            = &*descriptorSetLayout,
-        .pushConstantRangeCount = 1,
-        .pPushConstantRanges    = &pushRange
-    };
-
-    accPipelineLayout = vk::raii::PipelineLayout(vulkan.device(), pipelineLayoutInfo);
-
-    vk::ComputePipelineCreateInfo createInfo {
-        .stage = shaderStage,
-        .layout = accPipelineLayout
-    };
-
-    accPipeline = vk::raii::Pipeline(
-        vulkan.device().createComputePipeline(nullptr, createInfo)
-    );
-
-}
-
-
-void ComputeStage::createSemaphores() {
-    for(auto i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-        computeSemaphores.emplace_back(vulkan.device(), vk::SemaphoreCreateInfo());
-    }
-}
 
 }

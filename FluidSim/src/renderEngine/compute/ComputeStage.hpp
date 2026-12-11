@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "RenderStage.hpp"
+#include "renderEngine/RenderStage.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
 #include <vulkan/vulkan_raii.hpp>
 
@@ -30,7 +30,6 @@ private:
 
     void createPosPipeline();
     void createAccPipeline();
-    void createSemaphores();
     void writeDescriptorSets(
         vk::raii::CommandBuffer &cmd,
         uint32_t prevIndex,
@@ -48,11 +47,7 @@ private:
     vk::raii::PipelineLayout accPipelineLayout = nullptr;
     vk::raii::Pipeline accPipeline = nullptr;
 
-    std::vector<vk::raii::Semaphore> computeSemaphores;
-
     struct PushData {
-        vk::DeviceAddress spherePos;
-        vk::DeviceAddress sphereVel;
         float dt;
         uint32_t sphere_count;
     };

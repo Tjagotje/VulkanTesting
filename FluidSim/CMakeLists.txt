@@ -103,6 +103,13 @@ add_slang_shader_target(ComputeShader
 )
 add_dependencies(FluidSim ComputeShader)
 
+add_slang_shader_target(cellSortShader
+    SOURCES src/shaders/cellSortShader.slang
+    ENTRIES buildHistogram computeOffsets scatter permute
+    FLAGS -matrix-layout-column-major
+)
+add_dependencies(FluidSim cellSortShader)
+
 target_include_directories(FluidSim PRIVATE src)
 
 target_link_libraries(FluidSim PRIVATE
