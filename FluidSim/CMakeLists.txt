@@ -28,9 +28,10 @@ add_executable(FluidSim
     src/app/App.cpp
     src/vulkanEngine/VulkanEngine.cpp
     src/renderEngine/RenderEngine.cpp
-    src/renderEngine/DrawStage.cpp
     src/renderEngine/RenderStage.cpp
-    src/renderEngine/ComputeStage.cpp
+    src/renderEngine/graphics/DrawStage.cpp
+    src/renderEngine/compute/SimulateStage.cpp
+    src/renderEngine/compute/CellSortStage.cpp
     src/memory/Allocator.cpp
     src/memory/Buffer.cpp
     src/memory/Image.cpp

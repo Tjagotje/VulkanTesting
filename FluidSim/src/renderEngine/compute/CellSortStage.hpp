@@ -1,8 +1,16 @@
 #pragma once
 
 #include "renderEngine/RenderStage.hpp"
+#include "memory/Buffer.hpp"
+#include "ComputeShader.hpp"
+#include "vulkan/vulkan.hpp"
+#include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
+
+constexpr uint32_t cellslices = 2;
+constexpr uint32_t cell_count = cellslices*cellslices*cellslices;
+constexpr uint32_t groupsize = 256;
 
 class CellSortStage : public RenderStage {
 public:
@@ -18,28 +26,72 @@ public:
     ) override;
     void resize(vk::Extent2D ext) override {};
 
-private:
-    void createDescriptorSetLayout();
-    
-    std::pair<vk::raii::Pipeline, vk::raii::PipelineLayout> createPipeline(
-        const char* shaderFunction
-    );
+    bool sorted() { return steps_since_cell_sort == 0; }
 
-    void createPosPipeline();
-    void createAccPipeline();
+private:
+    vk::raii::DescriptorSetLayout createDescriptorSetLayout();
     void writeDescriptorSets(
         vk::raii::CommandBuffer &cmd,
-        uint32_t prevIndex,
-        uint32_t nextIndex);
+        uint32_t index);
 
+    void initBuffers();
+
+    uint32_t group_count = (simData.sphere_count + groupsize - 1) / groupsize;
     uint32_t MAX_FRAMES_IN_FLIGHT;
+    uint32_t steps_since_cell_sort = 0;
 
-    vk::raii::DescriptorSetLayout descriptorSetLayout = nullptr;
 
-    vk::raii::ShaderModule shaderModule = nullptr;
+    vk::raii::DescriptorSetLayout descriptorSetLayout = createDescriptorSetLayout();
 
-    vk::raii::PipelineLayout pipelineLayout = nullptr;
-    vk::raii::Pipeline posPipeline = nullptr;
+    vk::raii::ShaderModule shaderModule 
+        = readShader(
+        vulkan.device(),
+        "src/shaders/cellSortShader.spv"
+    );
+
+
+    Buffer cellBuffer{
+        &vulkan.allocator(),
+        sizeof(uint32_t) * simData.sphere_count,
+        vk::BufferUsageFlagBits::eStorageBuffer,
+        BufferType::Device
+    };
+    Buffer histoBuffer{
+        &vulkan.allocator(),
+        sizeof(uint32_t) * cell_count * group_count,
+        vk::BufferUsageFlagBits::eStorageBuffer,
+        BufferType::Device
+    };
+    Buffer offsetBuffer{
+        &vulkan.allocator(),
+        sizeof(uint32_t) * cell_count * group_count,
+        vk::BufferUsageFlagBits::eStorageBuffer,
+        BufferType::Device
+    };
+    Buffer sortedBuffer{
+        &vulkan.allocator(),
+        sizeof(uint32_t) * simData.sphere_count,
+        vk::BufferUsageFlagBits::eStorageBuffer,
+        BufferType::Device
+    };
+
+
+    struct PushData {
+        uint32_t sphere_count;
+    };
+
+    ComputeShader<PushData> histShader = {
+        shaderModule, "buildHistogram",
+        descriptorSetLayout, vulkan};
+    ComputeShader<PushData> offsetShader = {
+        shaderModule, "computeOffsets",
+        descriptorSetLayout, vulkan};
+    ComputeShader<PushData> scatterShader = {
+        shaderModule, "scatter",
+        descriptorSetLayout, vulkan};
+    ComputeShader<PushData> permuteShader = {
+        shaderModule, "permute",
+        descriptorSetLayout, vulkan};
 
 };
 

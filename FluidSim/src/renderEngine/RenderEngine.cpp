@@ -1,7 +1,8 @@
 #include "RenderEngine.hpp"
 #include "memory/Buffer.hpp"
-#include "renderEngine/DrawStage.hpp"
-#include "renderEngine/ComputeStage.hpp"
+#include "renderEngine/graphics/DrawStage.hpp"
+#include "renderEngine/compute/SimulateStage.hpp"
+#include "renderEngine/compute/CellSortStage.hpp"
 #include "vulkan/vulkan.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
 
@@ -26,16 +27,11 @@ RenderEngine::RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count)
     initSyncObjects();
     initBuffers();
 
-    graphicsStages.push_back(
-        std::make_unique<DrawStage>(
-            vulkan, simData)
-    );
+    // TODO fix simdata
 
-    computeStages.push_back(
-        std::make_unique<ComputeStage>(
-            vulkan, simData, MAX_FRAMES_IN_FLIGHT
-        )
-    );
+    graphicsStages.push_back(&drawStage);
+    computeStages.push_back(&simulateStage);
+    computeStages.push_back(&cellSortStage);
 
     std::cout << "RenderEngine init succesfull!" << std::endl;
 }
@@ -199,6 +195,24 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     };
 
     result = graphicsQueue.presentKHR(presentInfo);
+
+    // Wait for the swap... 
+
+    if(cellSortStage.sorted()) {
+        fenceResult = device.waitForFences(*computeFences[frameIndex], vk::True, UINT64_MAX);
+        if (fenceResult != vk::Result::eSuccess)
+            throw std::runtime_error("Failed to wait for in compute fence!");
+        device.resetFences(fences);
+        
+        // swap tempA with current buffer
+        uint32_t i = frameIndex;
+        uint32_t j = MAX_FRAMES_IN_FLIGHT;
+
+        //std::swap(simData.spherePos[i], simData.spherePos[j]);
+        //std::swap(simData.sphereVel[i], simData.sphereVel[j]);
+        //std::swap(simData.sphereAcc[i], simData.sphereAcc[j]);
+
+    }
 
 
     frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;

@@ -5,6 +5,8 @@
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vulkan_raii.hpp>
 
+#include <iostream>
+
 namespace FluidSim {
 
 Buffer::Buffer(
@@ -42,6 +44,8 @@ Buffer::Buffer(
             };
             break;
     }
+
+    std::cout << size << std::endl;
 
     vk::BufferCreateInfo bufferCreateInfo { 
         .sType = vk::StructureType::eBufferCreateInfo,

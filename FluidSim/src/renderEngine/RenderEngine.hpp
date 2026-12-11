@@ -3,7 +3,10 @@
 #include "renderEngine/RenderStage.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
 
-#include "memory/Buffer.hpp"
+#include "renderEngine/graphics/DrawStage.hpp"
+#include "renderEngine/compute/SimulateStage.hpp"
+#include "renderEngine/compute/CellSortStage.hpp"
+
 #include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
@@ -42,8 +45,12 @@ private:
 
     SimulationData simData;
 
-    std::vector<std::unique_ptr<RenderStage>> graphicsStages;
-    std::vector<std::unique_ptr<RenderStage>> computeStages;
+    DrawStage drawStage{ vulkan, simData };
+    SimulateStage simulateStage{ vulkan, simData, MAX_FRAMES_IN_FLIGHT };
+    CellSortStage cellSortStage{ vulkan, simData, MAX_FRAMES_IN_FLIGHT };
+
+    std::vector<RenderStage*> graphicsStages;
+    std::vector<RenderStage*> computeStages;
 };
 
 }

@@ -4,16 +4,18 @@
 
 #include "renderEngine/RenderStage.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
+#include "ComputeShader.hpp"
 #include <vulkan/vulkan_raii.hpp>
 
 namespace FluidSim {
 
-class ComputeStage : public RenderStage {
+class SimulateStage : public RenderStage {
 public:
-    ComputeStage(const VulkanEngine& vulkan,
+    SimulateStage(const VulkanEngine& vulkan,
         const SimulationData& simData,
         uint32_t MAX_FRAMES_IN_FLIGHT
     );
+    
     void record(
         vk::raii::CommandBuffer &cmd,
         uint32_t imageIndex,
@@ -22,14 +24,12 @@ public:
     ) override;
     void resize(vk::Extent2D ext) override {};
 private:
-    void createDescriptorSetLayout();
+    vk::raii::DescriptorSetLayout createDescriptorSetLayout();
     
     std::pair<vk::raii::Pipeline, vk::raii::PipelineLayout> createPipeline(
         const char* shaderFunction
     );
 
-    void createPosPipeline();
-    void createAccPipeline();
     void writeDescriptorSets(
         vk::raii::CommandBuffer &cmd,
         uint32_t prevIndex,
@@ -37,20 +37,23 @@ private:
 
     uint32_t MAX_FRAMES_IN_FLIGHT;
 
-    vk::raii::DescriptorSetLayout descriptorSetLayout = nullptr;
+    vk::raii::DescriptorSetLayout descriptorSetLayout
+        = createDescriptorSetLayout();
 
-    vk::raii::ShaderModule shaderModule = nullptr;
-
-    vk::raii::PipelineLayout posPipelineLayout = nullptr;
-    vk::raii::Pipeline posPipeline = nullptr;
-
-    vk::raii::PipelineLayout accPipelineLayout = nullptr;
-    vk::raii::Pipeline accPipeline = nullptr;
-
+    vk::raii::ShaderModule shaderModule
+        = readShader(
+        vulkan.device(),
+        "src/shaders/computeShader.spv"
+    );
+    
     struct PushData {
         float dt;
         uint32_t sphere_count;
     };
+
+    ComputeShader<PushData> posShader;
+    ComputeShader<PushData> accShader;
+    
 };
 
 }

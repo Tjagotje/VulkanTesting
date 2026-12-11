@@ -22,6 +22,20 @@ protected:
     vk::raii::ShaderModule readShader(
         const vk::raii::Device& device, const std::string& filename);
 
+    void computeBarrier(vk::raii::CommandBuffer& cmd) {
+        cmd.pipelineBarrier(
+            vk::PipelineStageFlagBits::eComputeShader,
+            vk::PipelineStageFlagBits::eComputeShader,
+            {},
+            vk::MemoryBarrier{
+                .srcAccessMask = vk::AccessFlagBits::eShaderWrite,
+                .dstAccessMask = vk::AccessFlagBits::eShaderRead
+            },
+            nullptr,
+            nullptr
+        );
+    }
+
     const VulkanEngine& vulkan;
     const SimulationData& simData;
 };
