@@ -26,12 +26,12 @@ RenderEngine::RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count)
     initSyncObjects();
     initBuffers();
 
-    renderStages.push_back(
+    graphicsStages.push_back(
         std::make_unique<DrawStage>(
             vulkan, simData)
     );
 
-    renderStages.push_back(
+    computeStages.push_back(
         std::make_unique<ComputeStage>(
             vulkan, simData, MAX_FRAMES_IN_FLIGHT
         )
@@ -48,7 +48,7 @@ void RenderEngine::initCommandBuffers() {
     // Pools
     vk::CommandPoolCreateInfo createInfo{
         .flags            = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
-        .queueFamilyIndex = graphicsQueueIndex
+        .queueFamilyIndex = vulkan.graphicsQueueIndex()
     };
     graphicsCommandPool = vk::raii::CommandPool(vulkan.device(), createInfo);
 
@@ -60,6 +60,25 @@ void RenderEngine::initCommandBuffers() {
     };
 
     graphicsCommandBuffers = vk::raii::CommandBuffers(
+        vulkan.device(), allocateInfo
+    );
+
+    // COMPUTE
+
+    createInfo = {
+        .flags            = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+        .queueFamilyIndex = vulkan.computeQueueIndex()
+    };
+    computeCommandPool = vk::raii::CommandPool(vulkan.device(), createInfo);
+
+    // Command Buffers
+    allocateInfo = {
+        .commandPool = computeCommandPool,
+        .level = vk::CommandBufferLevel::ePrimary,
+        .commandBufferCount = MAX_FRAMES_IN_FLIGHT,
+    };
+
+    computeCommandBuffers = vk::raii::CommandBuffers(
         vulkan.device(), allocateInfo
     );
 }
@@ -80,18 +99,27 @@ void RenderEngine::initSyncObjects(){
         inFlightFences.emplace_back(vulkan.device(), vk::FenceCreateInfo{
             .flags = vk::FenceCreateFlagBits::eSignaled
         });
+        computeFences.emplace_back(vulkan.device(), vk::FenceCreateInfo{
+            .flags = vk::FenceCreateFlagBits::eSignaled
+        });
     }
 }
 
 void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     auto &device = vulkan.device();
 
+    std::array<vk::Fence, 2> fences = {
+        *inFlightFences[frameIndex],
+        *computeFences[frameIndex]
+    };
+
     // Wait for frame to finish presenting
-    auto fenceResult = device.waitForFences(*inFlightFences[frameIndex], vk::True, UINT64_MAX);
+    auto fenceResult = device.waitForFences(
+        fences, vk::True, UINT64_MAX);
     if (fenceResult != vk::Result::eSuccess) {
         throw std::runtime_error("Failed to wait for in flight fence!");
     }
-    device.resetFences(*inFlightFences[frameIndex]);
+    device.resetFences(fences);
 
     // Get next swapchain image
     auto [result, imageIndex] = vulkan.swapChain().acquireNextImage(
@@ -102,36 +130,65 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
 
     const vk::Image &scImage = vulkan.swapChainImage(imageIndex);
 
-    auto &cmd = graphicsCommandBuffers[frameIndex];
-    cmd.begin({});
+    // Submit graphics
 
-    scImageTransitionDraw(cmd, scImage);
-    
+    auto &gCmd = graphicsCommandBuffers[frameIndex];
+    gCmd.begin({});
 
-    for(auto& stage : renderStages) {
-        stage->record(cmd, imageIndex, frameIndex, delta_frame);
+    scImageTransitionDraw(gCmd, scImage);
+
+    for(auto& stage : graphicsStages) {
+        stage->record(gCmd, imageIndex, frameIndex, delta_frame);
     }
 
-    scImageTransitionPresent(cmd, scImage);
+    scImageTransitionPresent(gCmd, scImage);
 
-    cmd.end();
+    gCmd.end();
 
     // Submitting
-    auto queue = vulkan.graphicsQueue();
+    auto graphicsQueue = vulkan.graphicsQueue();
     vk::PipelineStageFlags waitDestinationStageMask(
         vk::PipelineStageFlagBits::eColorAttachmentOutput
     );
-    const vk::SubmitInfo submits{
+    const vk::SubmitInfo gSubmits{
         .waitSemaphoreCount = 1,
         .pWaitSemaphores    = &*presentedSemaphores[frameIndex],
         .pWaitDstStageMask  = &waitDestinationStageMask,
         .commandBufferCount = 1,
-        .pCommandBuffers    = &*cmd,
+        .pCommandBuffers    = &*gCmd,
         .signalSemaphoreCount = 1,
         .pSignalSemaphores  = &*renderedSemaphores[imageIndex]
     };
 
-    queue.submit(submits, *inFlightFences[frameIndex]);
+    graphicsQueue.submit(gSubmits, *inFlightFences[frameIndex]);
+
+    // Compute Queue
+
+    auto &cCmd = computeCommandBuffers[frameIndex];
+    cCmd.begin({});
+
+    for(auto& stage : computeStages) {
+        stage->record(cCmd, imageIndex, frameIndex, delta_frame);
+    }
+
+    cCmd.end();
+
+    // Submitting
+    auto computeQueue = vulkan.computeQueue();
+    waitDestinationStageMask = {
+        vk::PipelineStageFlagBits::eComputeShader
+    };
+    const vk::SubmitInfo cSubmits{
+        .waitSemaphoreCount = 0,
+        .pWaitDstStageMask  = &waitDestinationStageMask,
+        .commandBufferCount = 1,
+        .pCommandBuffers    = &*cCmd,
+        .signalSemaphoreCount = 0
+    };
+
+    computeQueue.submit(cSubmits, *computeFences[frameIndex]);
+
+    // Present
 
     const vk::PresentInfoKHR presentInfo {
         .waitSemaphoreCount = 1,
@@ -141,7 +198,8 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
         .pImageIndices      = &imageIndex,
     };
 
-    result = queue.presentKHR(presentInfo);
+    result = graphicsQueue.presentKHR(presentInfo);
+
 
     frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 }

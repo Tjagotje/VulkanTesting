@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include <VkBootstrap.h>
+#include <vulkan/vulkan_core.h>
 
 #include "memory/Allocator.hpp"
 
@@ -89,6 +90,9 @@ void VulkanEngine::initVulkan() {
     mComputeQueue = vk::raii::Queue(
         mDevice, vkbDevice.get_queue(vkb::QueueType::compute).value());
 
+    mGraphicsQueueIndex = vkbDevice.get_queue_index(vkb::QueueType::graphics).value();
+    mComputeQueueIndex  = vkbDevice.get_queue_index(vkb::QueueType::compute ).value();
+
 }
 
 void VulkanEngine::recreateSwapChain() {
@@ -96,7 +100,9 @@ void VulkanEngine::recreateSwapChain() {
         *mPhysDevice, *mDevice, *mSurface);
     if (*mSwapChain)
         swapchain_builder.set_old_swapchain(*mSwapChain);
-    auto swap_ret = swapchain_builder.build();
+    auto swap_ret = swapchain_builder
+        .set_desired_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR)
+        .build();
 
     if (!swap_ret){
         throw std::runtime_error(swap_ret.error().message());

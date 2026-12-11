@@ -6,7 +6,7 @@
 #include <GLFW/glfw3.h>
 #include <chrono>
 
-const uint32_t sphere_count = 10000;
+const uint32_t sphere_count = 6000;
 float delta_frame = 0.01;
 
 namespace FluidSim {

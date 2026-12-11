@@ -9,7 +9,7 @@ struct PushData {
 static const float G = 100.0;
 static const float f0 = 15.0;
 
-static const float sigma = 0.04;
+static const float sigma = 0.06;
 static const float S6 = (sigma*sigma*sigma) * (sigma*sigma*sigma);
 static const float S12 = S6 * S6;
 

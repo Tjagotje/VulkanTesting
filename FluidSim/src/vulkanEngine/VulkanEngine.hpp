@@ -31,6 +31,8 @@ public:
 
     vk::Extent2D extent() const { return mScExtent; }
     uint32_t frameIndex() const { return mFrameIndex; }
+    uint32_t graphicsQueueIndex() const { return mGraphicsQueueIndex; }
+    uint32_t computeQueueIndex() const { return mComputeQueueIndex; }
     vk::SurfaceFormatKHR swapChainFormat() const { return mScSurfaceFormat; }
 
     // public values
@@ -67,9 +69,10 @@ private:
     std::vector<vk::Image> mScImages;
     std::vector<vk::raii::ImageView> mScImageViews;
 
-    
     vk::raii::Queue mGraphicsQueue = nullptr;
+    uint32_t mGraphicsQueueIndex;
     vk::raii::Queue mComputeQueue = nullptr;
+    uint32_t mComputeQueueIndex;
 
     Allocator mAllocator;
 

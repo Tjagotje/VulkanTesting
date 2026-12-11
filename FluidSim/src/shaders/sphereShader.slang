@@ -5,7 +5,7 @@ struct PushData {
     float4* sphereVel;
 };
 
-static const float R = 0.02;
+static const float R = 0.03;
 static const float RR = R * R;
 static const float invR = 1 / R;
 
@@ -36,7 +36,9 @@ VSOut vertMain(uint vid : SV_VertexID, uint iid : SV_InstanceID)
     o.pos       = mul(pd.proj, float4(p, 1.0));
     o.viewPos   = p;
     o.center    = c;
-    o.E = dot(pd.sphereVel[iid], pd.sphereVel[iid]);
+
+    float4 v = pd.sphereVel[iid];
+    o.E = dot(v,v);
     return o;
 }
 
@@ -49,19 +51,18 @@ static const float3 ndl_vec = normalize(float3(0.4, 0.7, 0.6));
 
 [shader("fragment")]
 FSOut fragMain(VSOut in){
-    float3 dir = normalize(in.viewPos);
+    float3 dir = in.viewPos;
+    float a = dot(dir, dir);
     float b = dot(dir, in.center);
-    float disc = b * b - (dot(in.center, in.center) - RR);
+    float disc = b * b - a * (dot(in.center, in.center) - RR);
     float alpha = saturate(disc / max(fwidth(disc), 1e-6));
 
 
     if (alpha <= 0.0)
         discard;
 
-    float3 hit = dir * (b - sqrt(max(disc, 0.0)));
+    float3 hit = dir * (b - sqrt(max(disc, 0.0))) / a;
     float3 normal = (hit - in.center) * invR;
-
-    float4 clip = mul(pd.proj, float4(hit, 1.0));
 
     FSOut o;
     //o.depth = clip.z / clip.w;

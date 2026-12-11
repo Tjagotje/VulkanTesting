@@ -25,7 +25,7 @@ ComputeStage::ComputeStage(
 }
 
 
-const uint32_t ROUNDS = 3;
+const uint32_t ROUNDS = 10;
 
 void ComputeStage::record(
     vk::raii::CommandBuffer &cmd,
@@ -37,7 +37,7 @@ void ComputeStage::record(
     // https://docs.vulkan.org/tutorial/latest/11_Compute_Shader.html
 
     //float dt = delta_frame * 0.2;
-    float dt = 0.0005f / ROUNDS;
+    float dt = 0.003f / ROUNDS;
     PushData pd = {
         .spherePos = simData.spherePos[frameIndex].address(vulkan.device()),
         .sphereVel = simData.sphereVel[frameIndex].address(vulkan.device()),

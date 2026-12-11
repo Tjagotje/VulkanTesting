@@ -31,13 +31,19 @@ private:
     vk::raii::CommandPool graphicsCommandPool = nullptr;
     std::vector<vk::raii::CommandBuffer> graphicsCommandBuffers;
 
+    uint32_t computeQueueIndex;
+    vk::raii::CommandPool computeCommandPool = nullptr;
+    std::vector<vk::raii::CommandBuffer> computeCommandBuffers;
+
     std::vector<vk::raii::Semaphore>    renderedSemaphores;
     std::vector<vk::raii::Semaphore>    presentedSemaphores;
     std::vector<vk::raii::Fence>        inFlightFences;
+    std::vector<vk::raii::Fence>        computeFences;
 
     SimulationData simData;
 
-    std::vector<std::unique_ptr<RenderStage>> renderStages;
+    std::vector<std::unique_ptr<RenderStage>> graphicsStages;
+    std::vector<std::unique_ptr<RenderStage>> computeStages;
 };
 
 }
