@@ -29,11 +29,11 @@ void CellSortStage::record(
 ) {
     steps_since_cell_sort++;
 
-    if(steps_since_cell_sort < 0){
+    if(steps_since_cell_sort < 3){
         return;
     }
 
-    std::cout << "Sorting cells!" << std::endl;
+    //std::cout << "Sorting cells!" << std::endl;
 
     steps_since_cell_sort = 0;
 

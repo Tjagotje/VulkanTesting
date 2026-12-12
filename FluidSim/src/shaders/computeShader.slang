@@ -7,13 +7,15 @@ struct PushData {
 #define SLICES 10
 #define GROUPSIZE 64
 
-// static const float R = 0.015;
-static const float G = 100.0;
-static const float f0 = 9.0;
+static const float G = 9.8;
 
-static const float sigma = 0.06;
+static const float sigma = 0.05;
 static const float S6 = (sigma*sigma*sigma) * (sigma*sigma*sigma);
 static const float S12 = S6 * S6;
+
+static const float f0 = 1.0 * sigma / 0.06;
+
+static const float MIN_R2 = 0.16 * sigma * sigma;
 
 
 [[vk::push_constant]] ConstantBuffer<PushData> pd;
@@ -26,6 +28,7 @@ static const float S12 = S6 * S6;
 [[vk::binding(5,0)]] RWStructuredBuffer<float4> nextAcc;
 
 [[vk::binding(6,0)]] RWStructuredBuffer<uint32_t> cells;
+[[vk::binding(7,0)]] RWStructuredBuffer<uint32_t> offsets;
 
 
 // start with 64 threads
@@ -58,16 +61,24 @@ void computePos(uint3 dispatchID : SV_DispatchThreadID) {
     nextPos[id].xyz = newPos;
 }
 
-static const int3 cellNeighbours[13] = {
+// Kinda inefficient, but easier as it does not require atomics.
+
+static const int3 cellNeighbours[27] = {
     {1,0,0}, {0,1,0}, {0,0,1},
     {1,1,0}, {1,0,1}, {0,1,1},
     {1,-1,0}, {1,0,-1}, {0,1,-1},
     {1,1,-1}, {1,-1,1}, {-1,1,1},
-    {1,1,1}
+    {1,1,1},
+    {-1,0,0}, {0,-1,0}, {0,0,-1},
+    {-1,-1,0}, {-1,0,-1}, {0,-1,-1},
+    {-1,1,0}, {-1,0,1}, {0,-1,1},
+    {-1,-1,1}, {-1,1,-1}, {1,-1,-1},
+    {-1,-1,-1},
+    {0,0,0}
 };
 
 [shader("compute")]
-[numthreads(64,1,1)]
+[numthreads(GROUPSIZE,1,1)]
 void computeAcc(uint3 dispatchID : SV_DispatchThreadID){
     uint id = dispatchID.x;
     float dt = pd.dt;
@@ -81,31 +92,29 @@ void computeAcc(uint3 dispatchID : SV_DispatchThreadID){
     float3 acc = prevAcc[id].xyz;
 
     // (2)
+    float3 newAcc = float3(0.0, 0.0, -G);
+    //newAcc -= dt * vel;
+
 
     uint cell = cells[id];
     int3 cellID = int3( cell % SLICES, (cell / SLICES) % SLICES, cell / (SLICES * SLICES) );
 
-    for(int n = 0; n < 13; ++n) {
+    for(int n = 0; n < 27; ++n) {
         int3 neighbour = cellID + cellNeighbours[n];
         if (all(neighbour >= 0) && all(neighbour < SLICES)){
             int neighbourID = neighbour.x + neighbour.y * SLICES + neighbour.z * SLICES * SLICES;
-            // todo iterate over neighbours
+            uint start = offsets[neighbourID];
+            uint end   = offsets[neighbourID+1];
+            for(int i = start; i < end; ++i) {
+                if (i == id)
+                    continue;
+                float3 dr = pos.xyz - nextPos[i].xyz;
+                float invrsq = rcp(dot(dr, dr) + MIN_R2);
+                float Dr6 = S6 * invrsq * invrsq * invrsq;
+                float Dr12 = Dr6 * Dr6;
+                newAcc += f0 * invrsq * ( 2 * Dr12 - Dr6 ) * dr;
+            }
         }
-    }
-
-    // 13 directions
-    // (1,0,0) (0,1,0) (0,1)
-
-
-    float3 newAcc = float3(0.0, 0.0, -G);
-    newAcc -= dt * vel;
-    for (uint i = 0; i < pd.sphere_count - 1; i++){
-        uint j = i + (i >= id);
-        float3 dr = pos.xyz - nextPos[j].xyz;
-        float invrsq = rcp(dot(dr, dr) + 0.00001);
-        float Dr6 = S6 * invrsq * invrsq * invrsq;
-        float Dr12 = Dr6 * Dr6;
-        newAcc += f0 * invrsq * ( 2 * Dr12 - Dr6 ) * dr;
     }
 
     nextAcc[id].xyz = newAcc;

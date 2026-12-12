@@ -1,8 +1,9 @@
 #define SLICES 10
 #define NUM_BUCKETS (SLICES*SLICES*SLICES)
 #define GROUPSIZE 256
+#define L 20000
+
 #define NUM_GROUPS ((L + GROUPSIZE - 1)/GROUPSIZE)
-#define L 6000
 
 [[vk::binding(0,0)]] RWStructuredBuffer<uint> newCells; // L
 [[vk::binding(1,0)]] RWStructuredBuffer<uint> histogram; // NUM_BUCKETS * NUM_GROUPS
@@ -57,13 +58,15 @@ void buildHistogram(
 void computeOffsets() {
     uint sum = 0;
 
+    finalOffsets[0] = 0;
+
     for (uint b = 0; b < NUM_BUCKETS; ++b) {
         uint skip = b * NUM_GROUPS;
         for( uint g = 0; g < NUM_GROUPS; ++g) {
             offsets[skip + g] = sum;
             sum += histogram[skip + g];
         }
-        finalOffsets[b] = sum;
+        finalOffsets[b + 1] = sum;
     }
 }
 

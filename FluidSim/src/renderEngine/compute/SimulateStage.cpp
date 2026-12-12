@@ -24,42 +24,33 @@ void SimulateStage::record(
     uint32_t frameIndex,
     float delta_frame
 ) {
-    // ..
-    // https://docs.vulkan.org/tutorial/latest/11_Compute_Shader.html
-
-    //float dt = delta_frame * 0.2;
     float dt = 0.003f / ROUNDS;
     PushData pd = {
         .dt = dt,
         .sphere_count = simData.sphere_count
     };
 
-    uint32_t nextFrameIndex = (frameIndex + MAX_FRAMES_IN_FLIGHT - 1) % MAX_FRAMES_IN_FLIGHT;
     uint32_t dispatchCount = (simData.sphere_count + 63) / 64;
 
-    uint32_t prevIndex = frameIndex;
-    uint32_t nextIndex = MAX_FRAMES_IN_FLIGHT; // tempA
+    const uint32_t inIndex  = (frameIndex + MAX_FRAMES_IN_FLIGHT - 1) % MAX_FRAMES_IN_FLIGHT;
+    const uint32_t outIndex = frameIndex;
+    const uint32_t tempA = MAX_FRAMES_IN_FLIGHT;
+    const uint32_t tempB = MAX_FRAMES_IN_FLIGHT + 1;
 
+    uint32_t prevIndex = inIndex;
+    for (uint32_t round = 0; round < ROUNDS; ++round) {
+        uint32_t nextIndex = (round == ROUNDS - 1) ? outIndex
+                        : (round % 2 == 0)      ? tempA
+                                                : tempB;
 
-    for(auto round = 0; round < ROUNDS; ++round){
         writeDescriptorSets(cmd, prevIndex, nextIndex);
 
-        // Pos pipeline
-
         posShader.record(cmd, pd, dispatchCount, 1, 1);
-
         computeBarrier(cmd);
-
         accShader.record(cmd, pd, dispatchCount, 1, 1);
-
         computeBarrier(cmd);
 
         prevIndex = nextIndex;
-        if (round == ROUNDS - 2){
-            nextIndex = nextFrameIndex;
-        } else {
-            nextIndex = MAX_FRAMES_IN_FLIGHT + (round % 2); //alternate tempA & tempB;
-        }
     }
 }
 

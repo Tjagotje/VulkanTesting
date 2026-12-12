@@ -169,6 +169,15 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     auto &cCmd = computeCommandBuffers[frameIndex];
     cCmd.begin({});
 
+    vk::MemoryBarrier2 barrier{
+        .srcStageMask  = vk::PipelineStageFlagBits2::eComputeShader,
+        .srcAccessMask = vk::AccessFlagBits2::eShaderStorageWrite,
+        .dstStageMask  = vk::PipelineStageFlagBits2::eComputeShader,
+        .dstAccessMask = vk::AccessFlagBits2::eShaderStorageRead |
+                        vk::AccessFlagBits2::eShaderStorageWrite
+    };
+    cCmd.pipelineBarrier2({ .memoryBarrierCount = 1, .pMemoryBarriers = &barrier });
+
     // first sort stage
 
     cellSortStage->record(cCmd, imageIndex, prevIndex, delta_frame);
@@ -181,10 +190,6 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     }
 
     simulateStage->record(cCmd, imageIndex, frameIndex, delta_frame);
-
-    //for(auto& stage : computeStages) {
-    //    stage->record(cCmd, imageIndex, frameIndex, delta_frame);
-    //}
 
     cCmd.end();
 
@@ -214,13 +219,6 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     };
 
     result = graphicsQueue.presentKHR(presentInfo);
-
-    // Wait for the swap... 
-
-    awaitSwap[frameIndex] = cellSortStage->sorted();
-
-
-    frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 }
 
 void RenderEngine::initBuffers() {
@@ -316,7 +314,7 @@ void RenderEngine::initBuffers() {
 
     simData.offsets = {
         &vulkan.allocator(),
-        sizeof(uint32_t) * 10 * 10 * 10,
+        sizeof(uint32_t) * (10 * 10 * 10 + 1),
         vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eShaderDeviceAddress,
         BufferType::Storage
     };
