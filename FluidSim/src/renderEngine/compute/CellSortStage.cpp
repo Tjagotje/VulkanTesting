@@ -21,7 +21,7 @@ void CellSortStage::record(
 ) {
     steps_since_cell_sort++;
 
-    if(steps_since_cell_sort < 10){
+    if(steps_since_cell_sort < 100){
         return;
     }
 
@@ -36,6 +36,8 @@ void CellSortStage::record(
     uint32_t index = frameIndex;
 
     writeDescriptorSets(cmd, index);
+
+    computeBarrier(cmd);
 
     histShader.record(cmd, pd, group_count, 1, 1);
 

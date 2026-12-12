@@ -1,14 +1,11 @@
 #include "RenderEngine.hpp"
 #include "memory/Buffer.hpp"
-#include "renderEngine/graphics/DrawStage.hpp"
-#include "renderEngine/compute/SimulateStage.hpp"
 #include "renderEngine/compute/CellSortStage.hpp"
 #include "vulkan/vulkan.hpp"
 #include "vulkanEngine/VulkanEngine.hpp"
 
 #include <iostream>
 #include <stdexcept>
-#include <memory>
 #include <random>
 
 #include <vulkan/vulkan_core.h>
@@ -22,6 +19,8 @@ RenderEngine::RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count)
       MAX_FRAMES_IN_FLIGHT(vulkan.MAX_FRAMES_IN_FLIGHT)
 {
     simData.sphere_count = sphere_count;
+
+    awaitSwap = std::vector<bool>(MAX_FRAMES_IN_FLIGHT);
     
     initCommandBuffers();
     initSyncObjects();
@@ -29,9 +28,13 @@ RenderEngine::RenderEngine(VulkanEngine& vulkan, uint32_t sphere_count)
 
     // TODO fix simdata
 
-    graphicsStages.push_back(&drawStage);
-    computeStages.push_back(&simulateStage);
-    computeStages.push_back(&cellSortStage);
+    drawStage.emplace( vulkan, simData );
+    simulateStage.emplace( vulkan, simData, MAX_FRAMES_IN_FLIGHT );
+    cellSortStage.emplace( vulkan, simData, MAX_FRAMES_IN_FLIGHT );
+
+    graphicsStages.push_back(&*drawStage);
+    computeStages.push_back(&*simulateStage);
+    computeStages.push_back(&*cellSortStage);
 
     std::cout << "RenderEngine init succesfull!" << std::endl;
 }
@@ -117,6 +120,19 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     }
     device.resetFences(fences);
 
+    if (awaitSwap[frameIndex]) {
+        uint32_t i = frameIndex;
+        uint32_t j = MAX_FRAMES_IN_FLIGHT;
+
+        std::swap(simData.spherePos[i], simData.spherePos[j]);
+        std::swap(simData.sphereVel[i], simData.sphereVel[j]);
+        std::swap(simData.sphereAcc[i], simData.sphereAcc[j]);
+
+        awaitSwap[frameIndex] = false;
+    }
+
+
+
     // Get next swapchain image
     auto [result, imageIndex] = vulkan.swapChain().acquireNextImage(
         UINT64_MAX,
@@ -198,21 +214,7 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
 
     // Wait for the swap... 
 
-    if(cellSortStage.sorted()) {
-        fenceResult = device.waitForFences(*computeFences[frameIndex], vk::True, UINT64_MAX);
-        if (fenceResult != vk::Result::eSuccess)
-            throw std::runtime_error("Failed to wait for in compute fence!");
-        device.resetFences(fences);
-        
-        // swap tempA with current buffer
-        uint32_t i = frameIndex;
-        uint32_t j = MAX_FRAMES_IN_FLIGHT;
-
-        //std::swap(simData.spherePos[i], simData.spherePos[j]);
-        //std::swap(simData.sphereVel[i], simData.sphereVel[j]);
-        //std::swap(simData.sphereAcc[i], simData.sphereAcc[j]);
-
-    }
+    awaitSwap[frameIndex] = cellSortStage->sorted();
 
 
     frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;

@@ -43,11 +43,13 @@ private:
     std::vector<vk::raii::Fence>        inFlightFences;
     std::vector<vk::raii::Fence>        computeFences;
 
+    std::vector<bool> awaitSwap;
+
     SimulationData simData;
 
-    DrawStage drawStage{ vulkan, simData };
-    SimulateStage simulateStage{ vulkan, simData, MAX_FRAMES_IN_FLIGHT };
-    CellSortStage cellSortStage{ vulkan, simData, MAX_FRAMES_IN_FLIGHT };
+    std::optional<DrawStage> drawStage;
+    std::optional<SimulateStage> simulateStage;
+    std::optional<CellSortStage> cellSortStage;
 
     std::vector<RenderStage*> graphicsStages;
     std::vector<RenderStage*> computeStages;
