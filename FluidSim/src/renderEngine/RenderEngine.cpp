@@ -107,6 +107,8 @@ void RenderEngine::initSyncObjects(){
 void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     auto &device = vulkan.device();
 
+    uint32_t prevIndex = (frameIndex + MAX_FRAMES_IN_FLIGHT - 1) % MAX_FRAMES_IN_FLIGHT;
+
     std::array<vk::Fence, 2> fences = {
         *inFlightFences[frameIndex],
         *computeFences[frameIndex]
@@ -119,18 +121,6 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
         throw std::runtime_error("Failed to wait for in flight fence!");
     }
     device.resetFences(fences);
-
-    if (awaitSwap[frameIndex]) {
-        uint32_t i = frameIndex;
-        uint32_t j = MAX_FRAMES_IN_FLIGHT;
-
-        std::swap(simData.spherePos[i], simData.spherePos[j]);
-        std::swap(simData.sphereVel[i], simData.sphereVel[j]);
-        std::swap(simData.sphereAcc[i], simData.sphereAcc[j]);
-
-        awaitSwap[frameIndex] = false;
-    }
-
 
 
     // Get next swapchain image
@@ -179,9 +169,22 @@ void RenderEngine::drawFrame(uint32_t frameIndex, float delta_frame){
     auto &cCmd = computeCommandBuffers[frameIndex];
     cCmd.begin({});
 
-    for(auto& stage : computeStages) {
-        stage->record(cCmd, imageIndex, frameIndex, delta_frame);
+    // first sort stage
+
+    cellSortStage->record(cCmd, imageIndex, prevIndex, delta_frame);
+
+    if(cellSortStage->sorted()) {
+        uint32_t temp = MAX_FRAMES_IN_FLIGHT;
+        std::swap(simData.spherePos[prevIndex], simData.spherePos[temp]);
+        std::swap(simData.sphereVel[prevIndex], simData.sphereVel[temp]);
+        std::swap(simData.sphereAcc[prevIndex], simData.sphereAcc[temp]);
     }
+
+    simulateStage->record(cCmd, imageIndex, frameIndex, delta_frame);
+
+    //for(auto& stage : computeStages) {
+    //    stage->record(cCmd, imageIndex, frameIndex, delta_frame);
+    //}
 
     cCmd.end();
 
@@ -256,6 +259,8 @@ void RenderEngine::initBuffers() {
         | vk::BufferUsageFlagBits::eShaderDeviceAddress;
 
     for(auto frameIndex = 0; frameIndex < MAX_FRAMES_IN_FLIGHT + 2; ++frameIndex){
+        std::string frameString = std::to_string(frameIndex);
+        
         simData.spherePos.emplace_back(
             &vulkan.allocator(),
             size,
@@ -268,6 +273,8 @@ void RenderEngine::initBuffers() {
             graphicsCommandPool,
             vulkan.device(),
             vulkan.graphicsQueue());
+        vulkan.setName(simData.spherePos.back().handle(),
+            ("posBuffer" + frameString).c_str());
 
         simData.sphereVel.emplace_back(
             &vulkan.allocator(),
@@ -275,13 +282,14 @@ void RenderEngine::initBuffers() {
             bufferUsage,
             BufferType::Storage
         );
-
         simData.sphereVel.back().copyMemoryStaged(
             hostSphereVel.data(),
             size,
             graphicsCommandPool,
             vulkan.device(),
             vulkan.graphicsQueue());
+        vulkan.setName(simData.sphereVel.back().handle(),
+            ("velBuffer" + frameString).c_str());
 
         simData.sphereAcc.emplace_back(
             &vulkan.allocator(),
@@ -289,13 +297,14 @@ void RenderEngine::initBuffers() {
             bufferUsage,
             BufferType::Storage
         );
-
         simData.sphereAcc.back().copyMemoryStaged(
             hostSphereAcc.data(),
             size,
             graphicsCommandPool,
             vulkan.device(),
             vulkan.graphicsQueue());
+        vulkan.setName(simData.sphereAcc.back().handle(),
+            ("accBuffer" + frameString).c_str());
     }
 
 }

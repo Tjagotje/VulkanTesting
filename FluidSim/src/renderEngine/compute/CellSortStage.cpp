@@ -1,4 +1,6 @@
 #include "CellSortStage.hpp"
+#include "vulkan/vulkan.hpp"
+#include <vulkan/vulkan_core.h>
 #include <vulkan/vulkan_raii.hpp>
 
 #include <iostream>
@@ -11,7 +13,13 @@ CellSortStage::CellSortStage(
     uint32_t MAX_FRAMES_IN_FLIGHT
 ) : RenderStage(vulkan, simData)
   , MAX_FRAMES_IN_FLIGHT(MAX_FRAMES_IN_FLIGHT)
-{ }
+{
+    vulkan.setName(cellBuffer.handle(), "cellBuffer");
+    vulkan.setName(histoBuffer.handle(), "histoBuffer");
+    vulkan.setName(offsetBuffer.handle(), "offsetBuffer");
+    vulkan.setName(sortedBuffer.handle(), "sortedBuffer");
+    
+ }
 
 void CellSortStage::record(
     vk::raii::CommandBuffer &cmd,
@@ -21,7 +29,7 @@ void CellSortStage::record(
 ) {
     steps_since_cell_sort++;
 
-    if(steps_since_cell_sort < 100){
+    if(steps_since_cell_sort < 0){
         return;
     }
 

@@ -4,9 +4,11 @@
 #include <stdexcept>
 
 #include <VkBootstrap.h>
+#include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_core.h>
 
 #include "memory/Allocator.hpp"
+#include "vulkan/vulkan.hpp"
 
 
 namespace FluidSim {
@@ -35,6 +37,7 @@ void VulkanEngine::initVulkan() {
     // Instance + debug
     auto res_inst = vkb::InstanceBuilder{}
                 .set_app_name("FluidSim")
+                .enable_extension(vk::EXTDebugUtilsExtensionName)
                 .request_validation_layers()
                 .use_default_debug_messenger()
                 .require_api_version(1,4,0)
@@ -93,6 +96,8 @@ void VulkanEngine::initVulkan() {
     mGraphicsQueueIndex = vkbDevice.get_queue_index(vkb::QueueType::graphics).value();
     mComputeQueueIndex  = vkbDevice.get_queue_index(vkb::QueueType::compute ).value();
 
+    mSetName = (PFN_vkSetDebugUtilsObjectNameEXT)
+        vkGetInstanceProcAddr(*mInstance, "vkSetDebugUtilsObjectNameEXT");
 }
 
 void VulkanEngine::recreateSwapChain() {

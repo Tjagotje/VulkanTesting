@@ -2,6 +2,7 @@
 
 //#include <vulkan/vulkan.hpp>
 #include "vulkan/vulkan.hpp"
+#include <vulkan/vulkan_core.h>
 #include <vulkan/vulkan_raii.hpp>
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
@@ -35,6 +36,16 @@ public:
     uint32_t computeQueueIndex() const { return mComputeQueueIndex; }
     vk::SurfaceFormatKHR swapChainFormat() const { return mScSurfaceFormat; }
 
+    template <typename T>
+    void setName(T handle, const char* name) const {
+        mDevice.setDebugUtilsObjectNameEXT({
+            .objectType   = T::objectType,
+            .objectHandle = reinterpret_cast<uint64_t>(
+                static_cast<typename T::CType>(handle)),
+            .pObjectName  = name
+        });
+    }
+    
     // public values
     const uint32_t MAX_FRAMES_IN_FLIGHT = 3;
 
@@ -42,7 +53,6 @@ public:
     size_t swapChainSize() { return mScImageViews.size(); }
     void increaseFrameIndex() const { mFrameIndex = (mFrameIndex + 1) % MAX_FRAMES_IN_FLIGHT; }
 
-    void drawFrame();
 
 private:
     void initGLFW();
@@ -76,6 +86,7 @@ private:
 
     Allocator mAllocator;
 
+    PFN_vkSetDebugUtilsObjectNameEXT mSetName = nullptr;
 
 };
 

@@ -1,7 +1,7 @@
-#define NUM_BUCKETS 64
+#define NUM_BUCKETS 8
 #define GROUPSIZE 256
 #define NUM_GROUPS ((L + GROUPSIZE - 1)/GROUPSIZE)
-#define L 20000
+#define L 6000
 
 [[vk::binding(0,0)]] RWStructuredBuffer<uint> cells; // L
 [[vk::binding(1,0)]] RWStructuredBuffer<uint> histogram; // NUM_BUCKETS * NUM_GROUPS
@@ -97,6 +97,6 @@ void permute(uint3 threadID : SV_GroupThreadID, uint3 dispatchID : SV_DispatchTh
 
     uint src = sortedIndices[i];
 
-    outBufs[j][i] = inBufs[j][i];
+    outBufs[j][i] = inBufs[j][src];
 }
 
