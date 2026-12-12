@@ -3,6 +3,10 @@ struct PushData {
     uint sphere_count;
 };
 
+
+#define SLICES 10
+#define GROUPSIZE 64
+
 // static const float R = 0.015;
 static const float G = 100.0;
 static const float f0 = 9.0;
@@ -21,13 +25,15 @@ static const float S12 = S6 * S6;
 [[vk::binding(4,0)]] RWStructuredBuffer<float4> prevAcc;
 [[vk::binding(5,0)]] RWStructuredBuffer<float4> nextAcc;
 
+[[vk::binding(6,0)]] RWStructuredBuffer<uint32_t> cells;
+
 
 // start with 64 threads
 
 [shader("compute")]
-[numthreads(64,1,1)]
-void computePos(uint3 threadId : SV_DispatchThreadID) {
-    uint id = threadId.x;
+[numthreads(GROUPSIZE,1,1)]
+void computePos(uint3 dispatchID : SV_DispatchThreadID) {
+    uint id = dispatchID.x;
     float dt = pd.dt;
 
     if (id >= pd.sphere_count)
@@ -52,10 +58,18 @@ void computePos(uint3 threadId : SV_DispatchThreadID) {
     nextPos[id].xyz = newPos;
 }
 
+static const int3 cellNeighbours[13] = {
+    {1,0,0}, {0,1,0}, {0,0,1},
+    {1,1,0}, {1,0,1}, {0,1,1},
+    {1,-1,0}, {1,0,-1}, {0,1,-1},
+    {1,1,-1}, {1,-1,1}, {-1,1,1},
+    {1,1,1}
+};
+
 [shader("compute")]
 [numthreads(64,1,1)]
-void computeAcc(uint3 threadId : SV_DispatchThreadID){
-    uint id = threadId.x;
+void computeAcc(uint3 dispatchID : SV_DispatchThreadID){
+    uint id = dispatchID.x;
     float dt = pd.dt;
 
     if (id >= pd.sphere_count)
@@ -67,6 +81,21 @@ void computeAcc(uint3 threadId : SV_DispatchThreadID){
     float3 acc = prevAcc[id].xyz;
 
     // (2)
+
+    uint cell = cells[id];
+    int3 cellID = int3( cell % SLICES, (cell / SLICES) % SLICES, cell / (SLICES * SLICES) );
+
+    for(int n = 0; n < 13; ++n) {
+        int3 neighbour = cellID + cellNeighbours[n];
+        if (all(neighbour >= 0) && all(neighbour < SLICES)){
+            int neighbourID = neighbour.x + neighbour.y * SLICES + neighbour.z * SLICES * SLICES;
+            // todo iterate over neighbours
+        }
+    }
+
+    // 13 directions
+    // (1,0,0) (0,1,0) (0,1)
+
 
     float3 newAcc = float3(0.0, 0.0, -G);
     newAcc -= dt * vel;

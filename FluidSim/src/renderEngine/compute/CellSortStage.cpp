@@ -59,7 +59,9 @@ void CellSortStage::record(
 
     computeBarrier(cmd);
 
-    permuteShader.record(cmd, pd, group_count, 1, 1);
+    permuteShader.record(cmd, pd, 1, 1, 1);
+
+    computeBarrier(cmd);
 
 }
 
@@ -70,11 +72,13 @@ vk::raii::DescriptorSetLayout CellSortStage::createDescriptorSetLayout() {
     // 2 = offsets (NUM_BUCKETS * NUM_GROUPS)
     // 3 = sortedIndices of uint32_t
 
+    // 4 = newCells (= cells from simData to overwrite!)
+
     // inBufs[3]
     // outBufs[3]
 
-    std::array<vk::DescriptorSetLayoutBinding, 6> bindings{};
-    for (uint32_t i = 0; i < 4; i++) {
+    std::array<vk::DescriptorSetLayoutBinding, 8> bindings{};
+    for (uint32_t i = 0; i < 6; i++) {
         bindings[i] = vk::DescriptorSetLayoutBinding{
             .binding = i,
             .descriptorType = vk::DescriptorType::eStorageBuffer,
@@ -83,15 +87,15 @@ vk::raii::DescriptorSetLayout CellSortStage::createDescriptorSetLayout() {
         };
     }
 
-    bindings[4] = vk::DescriptorSetLayoutBinding{
-        .binding = 4,
+    bindings[6] = vk::DescriptorSetLayoutBinding{
+        .binding = 6,
         .descriptorType = vk::DescriptorType::eStorageBuffer,
         .descriptorCount = 3,
         .stageFlags = vk::ShaderStageFlagBits::eCompute
     };
 
-    bindings[5] = vk::DescriptorSetLayoutBinding{
-        .binding = 5,
+    bindings[7] = vk::DescriptorSetLayoutBinding{
+        .binding = 7,
         .descriptorType = vk::DescriptorType::eStorageBuffer,
         .descriptorCount = 3,
         .stageFlags = vk::ShaderStageFlagBits::eCompute
@@ -99,7 +103,7 @@ vk::raii::DescriptorSetLayout CellSortStage::createDescriptorSetLayout() {
 
     vk::DescriptorSetLayoutCreateInfo layoutInfo{
         .flags = vk::DescriptorSetLayoutCreateFlagBits::ePushDescriptor,
-        .bindingCount = 6,
+        .bindingCount = 8,
         .pBindings = bindings.data()
     };
 
@@ -112,14 +116,16 @@ void CellSortStage::writeDescriptorSets(
 ) {
     std::array<ComputeShader<PushData>*, 4> shaders = {&histShader, &offsetShader, &scatterShader, &permuteShader};
 
-    vk::Buffer buffers[4] = {
+    vk::Buffer buffers[6] = {
         cellBuffer.handle(),
         histoBuffer.handle(),
         offsetBuffer.handle(),
-        sortedBuffer.handle()
+        sortedBuffer.handle(),
+        simData.cells.handle(),
+        simData.offsets.handle()
     };
 
-    for(uint32_t i = 0; i < 4; i++){
+    for(uint32_t i = 0; i < 6; i++){
         vk::DescriptorBufferInfo bufferInfo {
             .buffer = buffers[i],
             .offset = 0,
@@ -146,7 +152,7 @@ void CellSortStage::writeDescriptorSets(
     }};
 
     vk::WriteDescriptorSet oldWrite{
-        .dstBinding = 4,
+        .dstBinding = 6,
         .dstArrayElement = 0, 
         .descriptorCount = 3,
         .descriptorType = vk::DescriptorType::eStorageBuffer,
@@ -160,7 +166,7 @@ void CellSortStage::writeDescriptorSets(
     }};
 
     vk::WriteDescriptorSet newWrite{
-        .dstBinding = 5,
+        .dstBinding = 7,
         .dstArrayElement = 0, 
         .descriptorCount = 3,
         .descriptorType = vk::DescriptorType::eStorageBuffer,

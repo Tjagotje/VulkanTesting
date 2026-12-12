@@ -1,15 +1,20 @@
-#define NUM_BUCKETS 8
+#define SLICES 10
+#define NUM_BUCKETS (SLICES*SLICES*SLICES)
 #define GROUPSIZE 256
 #define NUM_GROUPS ((L + GROUPSIZE - 1)/GROUPSIZE)
 #define L 6000
 
-[[vk::binding(0,0)]] RWStructuredBuffer<uint> cells; // L
+[[vk::binding(0,0)]] RWStructuredBuffer<uint> newCells; // L
 [[vk::binding(1,0)]] RWStructuredBuffer<uint> histogram; // NUM_BUCKETS * NUM_GROUPS
 [[vk::binding(2,0)]] RWStructuredBuffer<uint> offsets; // NUM_BUCKETS * NUM_GROUPS
 [[vk::binding(3,0)]] RWStructuredBuffer<uint> sortedIndices; // L
 
-[[vk::binding(4,0)]] RWStructuredBuffer<float4> inBufs[3]; // pos, vel, acc
-[[vk::binding(5,0)]] RWStructuredBuffer<float4> outBufs[3];
+[[vk::binding(4,0)]] RWStructuredBuffer<uint> cells; // L
+[[vk::binding(5,0)]] RWStructuredBuffer<uint> finalOffsets; // NUM_BUCKETS; 
+
+[[vk::binding(6,0)]] RWStructuredBuffer<float4> inBufs[3]; // pos, vel, acc
+[[vk::binding(7,0)]] RWStructuredBuffer<float4> outBufs[3];
+
 
 
 groupshared uint localHist[NUM_BUCKETS];
@@ -30,9 +35,14 @@ void buildHistogram(
 
     GroupMemoryBarrierWithGroupSync();
 
-    if (i < L) {
-        uint key = 0; // TODO calculate cell
 
+    if (i < L) {
+        float3 pos = inBufs[0][i].xyz;
+
+        uint3 bucket = uint3(clamp((pos + 1.0f) / 2 * SLICES, 0.0, float(SLICES-1)));
+
+        uint key = bucket.x + SLICES * bucket.y + SLICES*SLICES * bucket.z;
+        newCells[i] = key;
         InterlockedAdd(localHist[key], 1);
     }
 
@@ -47,9 +57,13 @@ void buildHistogram(
 void computeOffsets() {
     uint sum = 0;
 
-    for (uint k = 0; k < NUM_BUCKETS * NUM_GROUPS; ++k) {
-        offsets[k] = sum;
-        sum += histogram[k];
+    for (uint b = 0; b < NUM_BUCKETS; ++b) {
+        uint skip = b * NUM_GROUPS;
+        for( uint g = 0; g < NUM_GROUPS; ++g) {
+            offsets[skip + g] = sum;
+            sum += histogram[skip + g];
+        }
+        finalOffsets[b] = sum;
     }
 }
 
@@ -73,7 +87,7 @@ void scatter(
     GroupMemoryBarrierWithGroupSync();
 
     if (i < L) {
-        uint key = cells[i];
+        uint key = newCells[i];
 
         // Obtain unique position within this group's bucket
         uint rank;
@@ -87,16 +101,29 @@ void scatter(
 }
 
 [shader("compute")]
-[numthreads(GROUPSIZE, 3, 1)]
+[numthreads(GROUPSIZE, 4, 1)]
 void permute(uint3 threadID : SV_GroupThreadID, uint3 dispatchID : SV_DispatchThreadID)
 {
     uint i = dispatchID.x;
-    if (i >= L) return;
-
     uint j = threadID.y;
 
-    uint src = sortedIndices[i];
+    if (j < 3){
 
-    outBufs[j][i] = inBufs[j][src];
+        while(i < L){
+            uint src = sortedIndices[i];
+            outBufs[j][i] = inBufs[j][src];
+
+            i += GROUPSIZE;
+        }
+
+    } else {
+        while(i < L){
+            uint src = sortedIndices[i];
+            cells[i] = newCells[src];
+            i += GROUPSIZE;
+        }
+    }
+
+
 }
 

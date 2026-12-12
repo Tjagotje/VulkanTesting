@@ -67,7 +67,9 @@ vk::raii::DescriptorSetLayout SimulateStage::createDescriptorSetLayout() {
 
     // particle pos: prev & new = 2 
     // structure = prev pos / new pos / prev vel / new vel / prev acc / new acc
-    std::array<vk::DescriptorSetLayoutBinding, 6> bindings{};
+    // #6 = cells!
+    // #7 = offsets!
+    std::array<vk::DescriptorSetLayoutBinding, 8> bindings{};
 
     for (uint32_t i = 0; i < bindings.size(); i++) {
         bindings[i] = vk::DescriptorSetLayoutBinding{
@@ -80,7 +82,7 @@ vk::raii::DescriptorSetLayout SimulateStage::createDescriptorSetLayout() {
 
     vk::DescriptorSetLayoutCreateInfo layoutInfo{
         .flags = vk::DescriptorSetLayoutCreateFlagBits::ePushDescriptor,
-        .bindingCount = 6,
+        .bindingCount = static_cast<uint32_t>(bindings.size()),
         .pBindings = bindings.data()
     };
 
@@ -93,7 +95,7 @@ void SimulateStage::writeDescriptorSets(
     uint32_t prevIndex,
     uint32_t nextIndex
 ) {
-    constexpr uint32_t BUFFER_COUNT = 6;
+    constexpr uint32_t BUFFER_COUNT = 8;
 
     vk::Buffer buffers[BUFFER_COUNT] = {
         simData.spherePos[prevIndex].handle(),
@@ -101,7 +103,9 @@ void SimulateStage::writeDescriptorSets(
         simData.sphereVel[prevIndex].handle(),
         simData.sphereVel[nextIndex].handle(),
         simData.sphereAcc[prevIndex].handle(),
-        simData.sphereAcc[nextIndex].handle()
+        simData.sphereAcc[nextIndex].handle(),
+        simData.cells.handle(),
+        simData.offsets.handle(),
     };
 
     for(uint32_t i = 0; i < BUFFER_COUNT; i++){

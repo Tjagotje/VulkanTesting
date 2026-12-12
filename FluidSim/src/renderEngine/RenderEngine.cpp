@@ -307,6 +307,22 @@ void RenderEngine::initBuffers() {
             ("accBuffer" + frameString).c_str());
     }
 
+    simData.cells = {
+        &vulkan.allocator(),
+        sizeof(uint32_t) * sphere_count, 
+        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eShaderDeviceAddress,
+        BufferType::Storage
+    };
+
+    simData.offsets = {
+        &vulkan.allocator(),
+        sizeof(uint32_t) * 10 * 10 * 10,
+        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eShaderDeviceAddress,
+        BufferType::Storage
+    };
+
+    vulkan.setName(simData.cells.handle(), "cells");
+    vulkan.setName(simData.offsets.handle(), "cellOffsets");
 }
 
 void RenderEngine::scImageTransitionDraw(vk::raii::CommandBuffer &cmd, const vk::Image &scImage){

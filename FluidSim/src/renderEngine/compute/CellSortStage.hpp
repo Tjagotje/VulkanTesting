@@ -8,7 +8,7 @@
 
 namespace FluidSim {
 
-constexpr uint32_t cellslices = 2;
+constexpr uint32_t cellslices = 10;
 constexpr uint32_t cell_count = cellslices*cellslices*cellslices;
 constexpr uint32_t groupsize = 256;
 
