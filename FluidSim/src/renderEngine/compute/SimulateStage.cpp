@@ -24,7 +24,7 @@ void SimulateStage::record(
     uint32_t frameIndex,
     float delta_frame
 ) {
-    float dt = 0.001f;
+    float dt = 0.0001f;
     PushData pd = {
         .dt = dt,
         .sphere_count = simData.sphere_count

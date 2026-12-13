@@ -42,7 +42,7 @@ void DrawStage::record(
         vk::ImageAspectFlagBits::eDepth
     );
 
-    vk::ClearValue  clearColor = vk::ClearColorValue(1.0f, 1.0f, 1.0f, 1.0f);
+    vk::ClearValue  clearColor = vk::ClearColorValue(0.2f, 0.2f, 0.2f, 1.0f);
     vk::ClearValue  clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
     vk::RenderingAttachmentInfo attachmentInfo{
@@ -92,7 +92,7 @@ void DrawStage::record(
         0.1f, 40.0f
     );
     glm::mat4 view = glm::lookAt(
-        glm::vec3(5.0f, 1.0f, 1.0f),
+        glm::vec3(5.0f, 3.0f, 3.0f),
         glm::vec3(0.0f), 
         glm::vec3(0.0f, 0.0f, 1.0f)
     );

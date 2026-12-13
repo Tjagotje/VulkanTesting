@@ -231,13 +231,13 @@ void RenderEngine::initBuffers() {
 
     // Fill in uniform grid of spheres
 
-    uint32_t side = static_cast<uint32_t>(std::cbrt(static_cast<double>(sphere_count))) + 4;
+    uint32_t side = static_cast<uint32_t>(std::cbrt(static_cast<double>(sphere_count))) + 10;
     uint32_t layer = side * side;
     float dr = 2.0 / (side - 1);
     for(uint32_t i = 0; i < sphere_count; i++){
         float x = static_cast<float>(i % side) * dr  - 1.0f;
         float y = static_cast<float>((i % layer) / side) * dr - 1.0f;
-        float z = static_cast<float>(i / layer) * dr * 0.5f - 1.0f;
+        float z = static_cast<float>(i / layer) * dr * 1.0f - 1.0f;
 
         hostSpherePos[i] = glm::vec4(x,y,z,1.0);
     }
@@ -249,7 +249,7 @@ void RenderEngine::initBuffers() {
     std::uniform_real_distribution<float> dist(-0.05f, 0.05f);
 
     for (auto& v : hostSphereVel)
-        v = glm::vec4( dist(rng), dist(rng), 0.0f, 0.0f );
+        v = glm::vec4( dist(rng), dist(rng) - 1.5f, 0.2f, 0.0f );
 
     const auto bufferUsage = 
         vk::BufferUsageFlagBits::eStorageBuffer

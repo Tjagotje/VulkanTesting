@@ -49,6 +49,9 @@ struct FSOut {
 
 static const float3 ndl_vec = normalize(float3(0.4, 0.7, 0.6));
 
+static const float3 cold_col = float3(0.01, 0.05, 0.3);
+static const float3 hot_col = float3(0.8, 0.3, 0.1);
+
 [shader("fragment")]
 FSOut fragMain(VSOut in){
     float3 dir = in.viewPos;
@@ -67,7 +70,7 @@ FSOut fragMain(VSOut in){
     FSOut o;
     //o.depth = clip.z / clip.w;
     float ndl = saturate(dot(normal, ndl_vec));
-    float3 c = lerp(float3(0.2, 0.5, 1.0), float3(0.8, 0.3, 0.1), 0.05 * in.E);
-    o.color = float4(c * (0.15 + 0.85 * ndl), alpha);
+    float3 c = lerp(cold_col, hot_col, 0.05 * in.E);
+    o.color = float4(c * (0.01 + 0.99 * ndl), alpha);
     return o;
 }
