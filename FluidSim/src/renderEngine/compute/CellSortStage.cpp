@@ -29,7 +29,7 @@ void CellSortStage::record(
 ) {
     steps_since_cell_sort++;
 
-    if(steps_since_cell_sort < 3){
+    if(steps_since_cell_sort < 10){
         return;
     }
 
@@ -44,6 +44,8 @@ void CellSortStage::record(
     uint32_t index = frameIndex;
 
     writeDescriptorSets(cmd, index);
+
+    cmd.fillBuffer(histoBuffer.handle(), 0, vk::WholeSize, 0);
 
     computeBarrier(cmd);
 

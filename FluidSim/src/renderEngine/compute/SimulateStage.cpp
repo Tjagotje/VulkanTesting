@@ -16,7 +16,7 @@ SimulateStage::SimulateStage(
 { }
 
 
-const uint32_t ROUNDS = 10;
+const uint32_t ROUNDS = 1;
 
 void SimulateStage::record(
     vk::raii::CommandBuffer &cmd,
@@ -24,7 +24,7 @@ void SimulateStage::record(
     uint32_t frameIndex,
     float delta_frame
 ) {
-    float dt = 0.003f / ROUNDS;
+    float dt = 0.001f;
     PushData pd = {
         .dt = dt,
         .sphere_count = simData.sphere_count

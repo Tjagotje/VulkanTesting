@@ -4,18 +4,18 @@ struct PushData {
 };
 
 
-#define SLICES 10
+#define SLICES 20
 #define GROUPSIZE 64
 
-static const float G = 9.8;
+static const float G = 10.0;
 
 static const float sigma = 0.05;
 static const float S6 = (sigma*sigma*sigma) * (sigma*sigma*sigma);
 static const float S12 = S6 * S6;
 
-static const float f0 = 1.0 * sigma / 0.06;
+static const float f0 = 2.0 * sigma / 0.06;
 
-static const float MIN_R2 = 0.16 * sigma * sigma;
+static const float MIN_R2 = 0.39 * sigma * sigma;
 
 
 [[vk::push_constant]] ConstantBuffer<PushData> pd;
@@ -124,7 +124,7 @@ void computeAcc(uint3 dispatchID : SV_DispatchThreadID){
     float3 newVel = vel + 0.5 * (acc + newAcc) * dt;
     // bounce
     bool3 outside = abs(oldPos + vel * dt + 0.5 * acc * dt * dt) > 1.0;
-    newVel -= select(outside, 1.5 *  newVel, 0.0);
+    newVel -= select(outside, 1.9 *  newVel, 0.0);
     
     nextVel[id].xyz = newVel;
 

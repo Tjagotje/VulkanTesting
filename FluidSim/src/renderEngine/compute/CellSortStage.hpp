@@ -8,7 +8,7 @@
 
 namespace FluidSim {
 
-constexpr uint32_t cellslices = 10;
+constexpr uint32_t cellslices = 20;
 constexpr uint32_t cell_count = cellslices*cellslices*cellslices;
 constexpr uint32_t groupsize = 256;
 
@@ -58,8 +58,8 @@ private:
     };
     Buffer histoBuffer{
         &vulkan.allocator(),
-        sizeof(uint32_t) * cell_count * group_count,
-        vk::BufferUsageFlagBits::eStorageBuffer,
+        sizeof(uint32_t) * cell_count,
+        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst,
         BufferType::Device
     };
     Buffer offsetBuffer{

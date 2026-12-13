@@ -67,7 +67,7 @@ FSOut fragMain(VSOut in){
     FSOut o;
     //o.depth = clip.z / clip.w;
     float ndl = saturate(dot(normal, ndl_vec));
-    float3 c = lerp(float3(0.2, 0.5, 1.0), float3(0.8, 0.3, 0.1), 0.01 * in.E);
+    float3 c = lerp(float3(0.2, 0.5, 1.0), float3(0.8, 0.3, 0.1), 0.05 * in.E);
     o.color = float4(c * (0.15 + 0.85 * ndl), alpha);
     return o;
 }

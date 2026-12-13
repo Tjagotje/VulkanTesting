@@ -237,7 +237,7 @@ void RenderEngine::initBuffers() {
     for(uint32_t i = 0; i < sphere_count; i++){
         float x = static_cast<float>(i % side) * dr  - 1.0f;
         float y = static_cast<float>((i % layer) / side) * dr - 1.0f;
-        float z = static_cast<float>(i / layer) * dr * 0.8f - 1.0f;
+        float z = static_cast<float>(i / layer) * dr * 0.5f - 1.0f;
 
         hostSpherePos[i] = glm::vec4(x,y,z,1.0);
     }
@@ -246,7 +246,7 @@ void RenderEngine::initBuffers() {
     // Give random tiny velocities to start
 
     std::mt19937 rng{std::random_device{}()};
-    std::uniform_real_distribution<float> dist(-0.001f, 0.001f);
+    std::uniform_real_distribution<float> dist(-0.05f, 0.05f);
 
     for (auto& v : hostSphereVel)
         v = glm::vec4( dist(rng), dist(rng), 0.0f, 0.0f );
@@ -314,7 +314,7 @@ void RenderEngine::initBuffers() {
 
     simData.offsets = {
         &vulkan.allocator(),
-        sizeof(uint32_t) * (10 * 10 * 10 + 1),
+        sizeof(uint32_t) * (20 * 20 * 20 + 1),
         vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eShaderDeviceAddress,
         BufferType::Storage
     };

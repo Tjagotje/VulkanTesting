@@ -1,7 +1,7 @@
-#define SLICES 10
+#define SLICES 20
 #define NUM_BUCKETS (SLICES*SLICES*SLICES)
 #define GROUPSIZE 256
-#define L 20000
+#define L 60000
 
 #define NUM_GROUPS ((L + GROUPSIZE - 1)/GROUPSIZE)
 
@@ -17,9 +17,6 @@
 [[vk::binding(7,0)]] RWStructuredBuffer<float4> outBufs[3];
 
 
-
-groupshared uint localHist[NUM_BUCKETS];
-
 [shader("compute")]
 [numthreads(GROUPSIZE, 1, 1)]
 void buildHistogram(
@@ -31,12 +28,6 @@ void buildHistogram(
     uint i = dispatchID.x;
     uint g = groupID.x;
 
-    for (uint b = tid; b < NUM_BUCKETS; b += GROUPSIZE)
-        localHist[b] = 0;
-
-    GroupMemoryBarrierWithGroupSync();
-
-
     if (i < L) {
         float3 pos = inBufs[0][i].xyz;
 
@@ -44,33 +35,38 @@ void buildHistogram(
 
         uint key = bucket.x + SLICES * bucket.y + SLICES*SLICES * bucket.z;
         newCells[i] = key;
-        InterlockedAdd(localHist[key], 1);
+        InterlockedAdd(histogram[key], 1);
     }
-
-    GroupMemoryBarrierWithGroupSync();
-
-    for (uint b = tid; b < NUM_BUCKETS; b += GROUPSIZE)
-        histogram[b * NUM_GROUPS + g] = localHist[b];
 }
+
+groupshared uint scanData[NUM_BUCKETS];
 
 [shader("compute")]
-[numthreads(1,1,1)]
-void computeOffsets() {
-    uint sum = 0;
+[numthreads(GROUPSIZE, 1, 1)]
+void computeOffsets(uint3 threadID : SV_GroupThreadID) {
+    uint tid = threadID.x;
 
-    finalOffsets[0] = 0;
+    for (uint b = tid; b < NUM_BUCKETS; b += GROUPSIZE)
+        scanData[b] = histogram[b];
+    GroupMemoryBarrierWithGroupSync();
 
-    for (uint b = 0; b < NUM_BUCKETS; ++b) {
-        uint skip = b * NUM_GROUPS;
-        for( uint g = 0; g < NUM_GROUPS; ++g) {
-            offsets[skip + g] = sum;
-            sum += histogram[skip + g];
+    if (tid == 0) {
+        uint sum = 0;
+        for (uint b = 0; b < NUM_BUCKETS; ++b) {
+            uint count = scanData[b];
+            scanData[b] = sum;
+            sum += count;
         }
-        finalOffsets[b + 1] = sum;
+        finalOffsets[NUM_BUCKETS] = sum;
+    }
+    GroupMemoryBarrierWithGroupSync();
+
+    for (uint b = tid; b < NUM_BUCKETS; b += GROUPSIZE) {
+        finalOffsets[b] = scanData[b];
+        offsets[b] = scanData[b];   // scratch copy for scatter
     }
 }
 
-groupshared uint localCount[NUM_BUCKETS];
 
 [shader("compute")]
 [numthreads(GROUPSIZE, 1, 1)]
@@ -83,21 +79,11 @@ void scatter(
     uint i   = dispatchID.x;
     uint g   = groupID.x;
 
-    // Initialise local counters
-    for (uint b = tid; b < NUM_BUCKETS; b += GROUPSIZE)
-        localCount[b] = 0;
-
-    GroupMemoryBarrierWithGroupSync();
-
     if (i < L) {
         uint key = newCells[i];
 
-        // Obtain unique position within this group's bucket
-        uint rank;
-        InterlockedAdd(localCount[key], 1, rank);
-
-        // Global destination
-        uint dst = offsets[key * NUM_GROUPS + g] + rank;
+        uint dst;
+        InterlockedAdd(offsets[key], 1, dst);
 
         sortedIndices[dst] = i;
     }
